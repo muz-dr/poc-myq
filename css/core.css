@@ -97,7 +97,12 @@ display: none !important;
 }
 
 .crest-img {
+width: 100%;
+height: 100%;
+max-width: 100%;
+max-height: 100%;
 object-fit: contain;
+object-position: center;
 display: block;
 }
 
@@ -135,15 +140,16 @@ border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .brand-crest-wrap {
-width: 2.5rem;
-height: 2.5rem;
+width: 3.1rem;
+height: 2.6rem;
 border-radius: 0.6rem;
-background: rgba(255, 255, 255, 0.95);
-padding: 0.22rem;
+background: rgba(255, 255, 255, 0.96);
+padding: 0.22rem 0.28rem;
 display: flex;
 align-items: center;
 justify-content: center;
 flex-shrink: 0;
+overflow: hidden;
 box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
 }
 
