@@ -26,8 +26,10 @@ let sessionBound = false;
 
 export const CREST_FALLBACK_SVG = `<svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%"><rect width="36" height="36" rx="8" fill="#0B242B"/><path d="M18 5L7 10.5V19C7 25.4 11.7 30.8 18 32.5C24.3 30.8 29 25.4 29 19V10.5L18 5Z" stroke="#E0AD48" stroke-width="2" fill="#123944"/><path d="M18 11V25M11 18H25" stroke="#1FB8C4" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 
+const CREST_FALLBACK_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(CREST_FALLBACK_SVG)}`;
+
 export function getCrestMarkup(alt = "Ministry of Health Malaysia") {
-  return `<img src="${APP_CONFIG.crestPath}" alt="${esc(alt)}" class="crest-img" style="width:100%;height:100%" onerror="this.outerHTML='${CREST_FALLBACK_SVG.replace(/'/g, "&#39;")}'">`;
+  return `<img src="${APP_CONFIG.crestPath}" alt="${esc(alt)}" class="crest-img" onerror="this.onerror=null;this.src='${CREST_FALLBACK_DATA_URI}'">`;
 }
 
 export function applyPreferences() {
