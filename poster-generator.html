@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Poster Generator — MyQ-Core | Ministry of Health Malaysia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link rel="stylesheet" href="./css/core.css">
+<link rel="stylesheet" href="./css/components.css">
+</head>
+<body data-theme="dark">
+
+<div id="print-sheet"></div>
+
+<div class="app-shell">
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <aside id="app-sidebar" class="sidebar"></aside>
+
+  <div class="main-wrap">
+    <header id="app-topbar" class="topbar"></header>
+
+    <div id="page-body" class="poster-layout">
+      <aside class="poster-sidebar">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+          <div>
+            <div class="page-eyebrow">Public Survey Deployment</div>
+            <h2 class="font-display" style="font-size:1.15rem;font-weight:800;margin-top:0.1rem;">A4 QR Poster Studio</h2>
+          </div>
+          <button type="button" id="pg-btn-pdf" class="btn btn-danger btn-sm">Download A4 PDF</button>
+        </div>
+
+        <div class="card-sub" style="padding:0.85rem;display:flex;flex-direction:column;gap:0.7rem;">
+          <div class="lbl" style="margin:0;color:var(--accent);">1. Target Survey &amp; Poster Language</div>
+          <div>
+            <label class="lbl req" for="pg-target-form">Survey Instrument</label>
+            <select id="pg-target-form" class="inp">
+              <option value="MYPSQ">MyPSQ — Malaysia Patient Satisfaction Questionnaire</option>
+            </select>
+          </div>
+          <div class="form-grid cols-2" style="gap:0.5rem;">
+            <div>
+              <label class="lbl" for="pg-poster-lang">Poster Heading</label>
+              <select id="pg-poster-lang" class="inp">
+                <option value="ms">Official Malay (KKM)</option>
+                <option value="en">English (MoH)</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl" for="pg-default-lang">QR Default Lang</label>
+              <select id="pg-default-lang" class="inp">
+                <option value="">Auto (Browser/EN)</option>
+                <option value="en">English</option>
+                <option value="ms">Bahasa Malaysia</option>
+                <option value="zh">Mandarin</option>
+                <option value="ta">Tamil</option>
+                <option value="iban">Iban</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-sub" style="padding:0.85rem;display:flex;flex-direction:column;gap:0.7rem;">
+          <div class="lbl" style="margin:0;color:var(--accent);">2. Facility &amp; Location Details</div>
+          <div>
+            <label class="lbl req" for="pg-state">State</label>
+            <select id="pg-state" class="inp" required></select>
+          </div>
+          <div>
+            <label class="lbl req" for="pg-hospital">Hospital / Healthcare Facility</label>
+            <select id="pg-hospital" class="inp" required></select>
+          </div>
+          <div id="pg-mypsq-extras" style="display:flex;flex-direction:column;gap:0.7rem;">
+            <div>
+              <label class="lbl" for="pg-service">Clinical Department / Unit (Optional)</label>
+              <select id="pg-service" class="inp"></select>
+            </div>
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.25rem;">
+                <label class="lbl" style="margin:0;">Patient Type (Optional)</label>
+                <button type="button" id="pg-clear-type" class="btn btn-xs btn-ghost hidden" style="color:var(--crimson);">Clear</button>
+              </div>
+              <div class="form-grid cols-2" style="gap:0.45rem;">
+                <label class="radio-opt card" style="padding:0.5rem 0.65rem;justify-content:center;">
+                  <input type="radio" name="pg-ptype" value="inpatient">
+                  <span style="font-size:0.78rem;font-weight:700;">Inpatient</span>
+                </label>
+                <label class="radio-opt card" style="padding:0.5rem 0.65rem;justify-content:center;">
+                  <input type="radio" name="pg-ptype" value="outpatient">
+                  <span style="font-size:0.78rem;font-weight:700;">Outpatient</span>
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="lbl" for="pg-detail">Ward / Clinic Detail (e.g. Ward 5C)</label>
+              <input type="text" id="pg-detail" class="inp" placeholder="Select Patient Type above first" disabled>
+              <div class="hint">Pre-fills and locks the ward/clinic field when patients scan the QR code.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-sub" style="padding:0.85rem;display:flex;flex-direction:column;gap:0.7rem;">
+          <div class="lbl" style="margin:0;color:var(--brass);">3. Crest Logo &amp; QR Link</div>
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.25rem;">
+              <label class="lbl" for="pg-logo-file" style="margin:0;">Custom Top Logo (Override)</label>
+              <button type="button" id="pg-reset-logo" class="btn btn-xs btn-ghost hidden" style="color:var(--accent);">Restore Jata Negara</button>
+            </div>
+            <input type="file" id="pg-logo-file" accept="image/png,image/jpeg" class="inp" style="padding:0.35rem;font-size:0.74rem;">
+            <div class="hint" id="pg-logo-status">Default crest loaded from ./images/jata-negara.png</div>
+          </div>
+
+          <div>
+            <label class="lbl" for="pg-direct-url">Generated Live Survey URL</label>
+            <div style="display:flex;gap:0.35rem;">
+              <input type="text" id="pg-direct-url" class="inp font-mono" readonly style="font-size:0.72rem;" placeholder="Select State & Facility...">
+              <button type="button" id="pg-btn-copy" class="btn btn-sm">Copy</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="lbl" for="pg-short-url">Optional Short URL Override (e.g. TinyURL)</label>
+            <div style="display:flex;gap:0.35rem;">
+              <input type="text" id="pg-short-url" class="inp font-mono" style="font-size:0.76rem;" placeholder="Leave blank to encode Direct URL">
+              <a href="https://tinyurl.com/app" target="_blank" rel="noopener" class="btn btn-sm" title="Open TinyURL">🔗</a>
+            </div>
+            <div class="hint">QR code generates immediately from your live GitHub Pages link. Provide a short link only if you prefer a shorter printed URL.</div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0.45rem;">
+          <button type="button" id="pg-btn-refresh" class="btn btn-primary btn-block">Refresh Poster Preview</button>
+          <a id="pg-btn-test-link" href="./public-form.html" target="_blank" rel="noopener" class="btn btn-ok btn-sm btn-block">Test Live Survey Link ↗</a>
+        </div>
+      </aside>
+
+      <section class="poster-canvas-area" id="pg-preview-wrap">
+        <div id="paper-stage">
+          <div id="a4-paper">
+            <div class="poster-frame">
+              <div style="width:100%;display:flex;flex-direction:column;align-items:center;padding-top:4mm;">
+                <div style="height:34mm;width:100%;display:flex;align-items:center;justify-content:center;margin-bottom:2mm;">
+                  <img id="prev-logo" alt="Ministry of Health Malaysia" style="max-height:100%;max-width:78%;object-fit:contain;display:none;">
+                  <div id="prev-no-logo" style="font-size:10pt;color:#64748b;border:1px dashed #cbd5e1;padding:10px 16px;border-radius:6px;background:#f8fafc;">Ministry of Health Crest</div>
+                </div>
+                <div id="prev-kkm" class="poster-kkm">KEMENTERIAN KESIHATAN MALAYSIA</div>
+                <div class="poster-divider"></div>
+                <div id="prev-title" class="poster-title">BORANG MAKLUM BALAS PENGALAMAN PESAKIT<br>HOSPITAL / INSTITUSI PERUBATAN KHAS KKM</div>
+                <div id="prev-brand" class="poster-brand">MyPSQ</div>
+              </div>
+
+              <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:0 6mm;overflow:hidden;">
+                <div id="prev-loc-lbl" class="poster-loc-lbl">LOKASI:</div>
+                <div id="prev-hosp" class="poster-hosp">—</div>
+                <div id="prev-dept" class="poster-dept hidden"></div>
+                <div id="prev-type" class="poster-type hidden"></div>
+              </div>
+
+              <div style="width:100%;display:flex;flex-direction:column;align-items:center;padding-bottom:4mm;">
+                <div id="prev-scan" class="poster-scan">IMBAS KOD QR DI BAWAH</div>
+                <div class="poster-qr-box">
+                  <div id="qr-preview">
+                    <div style="width:220px;height:220px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;background:#fef3c7;border:1px dashed #d97706;color:#92400e;border-radius:6px;font-size:11px;font-weight:700;">
+                      Select State &amp; Facility to generate a scannable QR code
+                    </div>
+                  </div>
+                </div>
+                <div id="prev-or" class="poster-or">ATAU</div>
+                <div id="prev-link-lbl" class="poster-link-lbl">LAYARI PAUTAN:</div>
+                <div id="prev-link" class="poster-link">https://muz-dr.github.io/poc-myq/public-form.html</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="zoom-dock">
+          <button type="button" id="pg-zoom-out" class="btn btn-xs btn-ghost" style="border-radius:999px;width:2rem;height:2rem;font-size:1rem;">−</button>
+          <button type="button" id="pg-zoom-fit" class="btn btn-xs btn-ghost" style="font-size:0.72rem;">FIT</button>
+          <button type="button" id="pg-zoom-in" class="btn btn-xs btn-ghost" style="border-radius:999px;width:2rem;height:2rem;font-size:1rem;">+</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="qr-hidden" class="hidden"></div>
+<div id="toast" class="toast"></div>
+
+<script type="module">
+import { APP_CONFIG, getPublicFormUrl } from "./api/firebase-config.js";
+import { listFacilities, listFormDefinitions } from "./api/db.js";
+import { esc } from "./api/security.js";
+import { STATES, CLINICAL_SERVICES } from "./js/master-data.js";
+import { requireAuth, showToast } from "./js/auth-guard.js";
+
+const pg = {
+  user: null,
+  facilities: [],
+  publicForms: [],
+  defaultLogoDataUrl: null,
+  customLogoDataUrl: null,
+  scale: 0.55,
+  debounceTimer: null
+};
+
+const POSTER_COPY = {
+  ms: {
+    org: "KEMENTERIAN KESIHATAN MALAYSIA",
+    mypsqTitle: ["BORANG MAKLUM BALAS PENGALAMAN PESAKIT", "HOSPITAL / INSTITUSI PERUBATAN KHAS KKM"],
+    customSub: "BORANG MAKLUM BALAS & SURVELAN AWAM KKM",
+    loc: "LOKASI:",
+    scan: "IMBAS KOD QR DI BAWAH",
+    or: "ATAU",
+    visit: "LAYARI PAUTAN:",
+    inpatient: "(PESAKIT DALAM)",
+    outpatient: "(PESAKIT LUAR)"
+  },
+  en: {
+    org: "MINISTRY OF HEALTH MALAYSIA",
+    mypsqTitle: ["PATIENT EXPERIENCE & SATISFACTION SURVEY", "MoH HOSPITALS & SPECIAL MEDICAL INSTITUTIONS"],
+    customSub: "PUBLIC QUALITY & FEEDBACK INSTRUMENT",
+    loc: "LOCATION:",
+    scan: "SCAN THE QR CODE BELOW",
+    or: "OR",
+    visit: "VISIT LINK:",
+    inpatient: "(INPATIENT)",
+    outpatient: "(OUTPATIENT)"
+  }
+};
+
+function getEl(id) {
+  return document.getElementById(id);
+}
+
+function getActiveLogoDataUrl() {
+  return pg.customLogoDataUrl || pg.defaultLogoDataUrl || null;
+}
+
+function loadImageToDataUrl(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL("image/png"));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function loadImageObj(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function updateLogoPreview() {
+  const src = getActiveLogoDataUrl();
+  const img = getEl("prev-logo");
+  const placeholder = getEl("prev-no-logo");
+  if (src) {
+    img.src = src;
+    img.style.display = "block";
+    placeholder.style.display = "none";
+  } else {
+    img.src = "";
+    img.style.display = "none";
+    placeholder.style.display = "block";
+  }
+}
+
+function normalizeShortUrl(raw) {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return { empty: true, valid: false, qrUrl: "", displayUrl: "" };
+  if (/\s/.test(trimmed)) return { empty: false, valid: false, qrUrl: "", displayUrl: "" };
+  const full = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const u = new URL(full);
+    if (!u.hostname.includes(".")) return { empty: false, valid: false, qrUrl: "", displayUrl: "" };
+    return { empty: false, valid: true, qrUrl: u.href, displayUrl: trimmed };
+  } catch {
+    return { empty: false, valid: false, qrUrl: "", displayUrl: "" };
+  }
+}
+
+function getSelectedPatientType() {
+  return document.querySelector('input[name="pg-ptype"]:checked')?.value || "";
+}
+
+function syncPatientTypeControls() {
+  const pt = getSelectedPatientType();
+  const detail = getEl("pg-detail");
+  getEl("pg-clear-type").classList.toggle("hidden", !pt);
+  detail.disabled = !pt;
+  if (!pt) {
+    detail.value = "";
+    detail.placeholder = "Select Patient Type above first";
+  } else {
+    detail.placeholder = "e.g. Ward 5C / Medical Clinic";
+  }
+}
+
+function populateStates() {
+  const stSel = getEl("pg-state");
+  const scoped = pg.user.role === "HQ" || pg.user.role === "COMMITTEE"
+    ? STATES
+    : STATES.filter((s) => s === pg.user.state);
+  const list = scoped.length ? scoped : STATES;
+  stSel.innerHTML = `<option value="">— Select State —</option>` + list.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  if (pg.user.state && list.includes(pg.user.state)) stSel.value = pg.user.state;
+  populateHospitals();
+}
+
+function populateHospitals() {
+  const st = getEl("pg-state").value;
+  const hSel = getEl("pg-hospital");
+  let list = st ? pg.facilities.filter((f) => f.state === st && f.active !== false) : [];
+  if (pg.user.role === "FACILITY_PIC" || pg.user.role === "FACILITY_APPROVER") {
+    const own = list.filter((f) => f.id === pg.user.facilityId || f.name === pg.user.facilityName);
+    if (own.length) list = own;
+  }
+  hSel.innerHTML = `<option value="">— Select Hospital / Facility —</option>` +
+    list.map((f) => `<option value="${esc(f.name)}">${esc(f.name)} (${esc(f.type)})</option>`).join("");
+  if (pg.user.facilityName && list.some((f) => f.name === pg.user.facilityName)) {
+    hSel.value = pg.user.facilityName;
+  } else if (list.length === 1) {
+    hSel.value = list[0].name;
+  }
+}
+
+function populateServices() {
+  const sel = getEl("pg-service");
+  sel.innerHTML = `<option value="">— None / Hospital-Wide —</option>` +
+    CLINICAL_SERVICES.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+}
+
+function renderQr(container, text, size) {
+  container.innerHTML = "";
+  if (typeof window.QRCode === "undefined") {
+    container.innerHTML = `<div style="width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#b91c1c;">QR library offline</div>`;
+    return;
+  }
+  try {
+    new window.QRCode(container, {
+      text,
+      width: size,
+      height: size,
+      colorDark: "#000000",
+      colorLight: "#ffffff",
+      correctLevel: window.QRCode.CorrectLevel.M
+    });
+  } catch {
+    container.innerHTML = "";
+    new window.QRCode(container, {
+      text,
+      width: size,
+      height: size,
+      colorDark: "#000000",
+      colorLight: "#ffffff",
+      correctLevel: window.QRCode.CorrectLevel.L
+    });
+  }
+}
+
+function collectPosterData() {
+  const formTarget = getEl("pg-target-form").value || "MYPSQ";
+  const isMypsq = formTarget === "MYPSQ";
+  const formDef = !isMypsq ? pg.publicForms.find((f) => f.id === formTarget) : null;
+  const langKey = getEl("pg-poster-lang").value || "ms";
+  const copy = POSTER_COPY[langKey] || POSTER_COPY.ms;
+  const stateVal = getEl("pg-state").value;
+  const hospitalVal = getEl("pg-hospital").value;
+  const serviceVal = isMypsq ? getEl("pg-service").value : "";
+  const ptypeVal = isMypsq ? getSelectedPatientType() : "";
+  const detailVal = isMypsq && ptypeVal ? getEl("pg-detail").value.trim() : "";
+  const defaultLang = getEl("pg-default-lang").value;
+
+  if (!stateVal || !hospitalVal) return null;
+
+  const params = {
+    state: stateVal,
+    hospital: hospitalVal
+  };
+  if (!isMypsq) params.formId = formTarget;
+  if (serviceVal) params.service = serviceVal;
+  if (ptypeVal) params.treatment = ptypeVal;
+  if (detailVal) params.treatmentText = detailVal;
+  if (defaultLang) params.language = defaultLang;
+
+  const directUrl = getPublicFormUrl(params);
+  const shortInfo = normalizeShortUrl(getEl("pg-short-url").value);
+  const qrTargetUrl = shortInfo.valid ? shortInfo.qrUrl : directUrl;
+  const displayUrl = shortInfo.valid ? shortInfo.displayUrl : directUrl;
+
+  return {
+    isMypsq,
+    formDef,
+    copy,
+    state: stateVal,
+    hospital: hospitalVal,
+    service: serviceVal,
+    ptype: ptypeVal,
+    detail: detailVal,
+    directUrl,
+    shortInfo,
+    qrTargetUrl,
+    displayUrl
+  };
+}
+
+function refreshPreview(notify = false) {
+  const formTarget = getEl("pg-target-form").value || "MYPSQ";
+  getEl("pg-mypsq-extras").classList.toggle("hidden", formTarget !== "MYPSQ");
+
+  const data = collectPosterData();
+  const langKey = getEl("pg-poster-lang").value || "ms";
+  const copy = POSTER_COPY[langKey] || POSTER_COPY.ms;
+
+  getEl("prev-kkm").textContent = copy.org;
+  getEl("prev-loc-lbl").textContent = copy.loc;
+  getEl("prev-scan").textContent = copy.scan;
+  getEl("prev-or").textContent = copy.or;
+  getEl("prev-link-lbl").textContent = copy.visit;
+
+  if (!data) {
+    getEl("pg-direct-url").value = "";
+    getEl("pg-btn-test-link").href = "./public-form.html";
+    getEl("prev-hosp").textContent = "—";
+    getEl("prev-dept").classList.add("hidden");
+    getEl("prev-type").classList.add("hidden");
+    getEl("prev-link").textContent = `${APP_CONFIG.publishedOrigin}/public-form.html`;
+    getEl("qr-hidden").innerHTML = "";
+    getEl("qr-preview").innerHTML = `<div style="width:220px;height:220px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;background:#fef3c7;border:1px dashed #d97706;color:#92400e;border-radius:6px;font-size:11px;font-weight:700;">Select State &amp; Facility to generate QR code</div>`;
+    if (notify) showToast("Select State and Hospital / Facility first.", "warn");
+    return null;
+  }
+
+  if (data.isMypsq) {
+    getEl("prev-title").innerHTML = `${esc(copy.mypsqTitle[0])}<br>${esc(copy.mypsqTitle[1])}`;
+    getEl("prev-brand").textContent = "MyPSQ";
+  } else {
+    getEl("prev-title").textContent = (data.formDef?.name || copy.customSub).toUpperCase();
+    getEl("prev-brand").textContent = "MyQ-Core";
+  }
+
+  getEl("pg-direct-url").value = data.directUrl;
+  getEl("pg-btn-test-link").href = data.directUrl;
+  getEl("prev-hosp").textContent = data.hospital.toUpperCase();
+
+  let deptLine = data.service || "";
+  if (data.detail) deptLine += deptLine ? ` – ${data.detail}` : data.detail;
+  const deptEl = getEl("prev-dept");
+  if (deptLine) {
+    deptEl.textContent = deptLine.toUpperCase();
+    deptEl.classList.remove("hidden");
+  } else {
+    deptEl.textContent = "";
+    deptEl.classList.add("hidden");
+  }
+
+  const typeEl = getEl("prev-type");
+  if (data.ptype) {
+    typeEl.textContent = data.ptype === "inpatient" ? copy.inpatient : copy.outpatient;
+    typeEl.classList.remove("hidden");
+  } else {
+    typeEl.textContent = "";
+    typeEl.classList.add("hidden");
+  }
+
+  if (!data.shortInfo.empty && !data.shortInfo.valid) {
+    getEl("qr-hidden").innerHTML = "";
+    getEl("qr-preview").innerHTML = `<div style="width:220px;height:220px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;background:#fee2e2;border:1px dashed #dc2626;color:#991b1b;border-radius:6px;font-size:11px;font-weight:700;">Invalid Short URL format. Remove spaces or leave blank to use the direct URL.</div>`;
+    getEl("prev-link").textContent = "[INVALID SHORT URL]";
+    if (notify) showToast("Invalid short URL format.", "err");
+    return data;
+  }
+
+  renderQr(getEl("qr-hidden"), data.qrTargetUrl, 600);
+  renderQr(getEl("qr-preview"), data.qrTargetUrl, 220);
+  getEl("prev-link").textContent = data.displayUrl;
+  if (notify) showToast("Poster preview and QR code updated.", "ok");
+  return data;
+}
+
+function schedulePreview() {
+  clearTimeout(pg.debounceTimer);
+  pg.debounceTimer = setTimeout(() => refreshPreview(false), 160);
+}
+
+function applyScale() {
+  const paper = getEl("a4-paper");
+  const stage = getEl("paper-stage");
+  const baseW = paper.offsetWidth || 794;
+  const baseH = paper.offsetHeight || 1123;
+  paper.style.transform = `scale(${pg.scale})`;
+  stage.style.width = `${Math.round(baseW * pg.scale)}px`;
+  stage.style.height = `${Math.round(baseH * pg.scale)}px`;
+}
+
+function zoomFit() {
+  const wrap = getEl("pg-preview-wrap");
+  const paper = getEl("a4-paper");
+  if (!wrap || !paper) return;
+  const baseW = paper.offsetWidth || 794;
+  const baseH = paper.offsetHeight || 1123;
+  const availW = Math.max(wrap.clientWidth - 48, 240);
+  const availH = Math.max(wrap.clientHeight - 48, 320);
+  pg.scale = Math.min(availW / baseW, availH / baseH, 1.0);
+  applyScale();
+}
+
+function copyGeneratedLink() {
+  const inp = getEl("pg-direct-url");
+  if (!inp.value) refreshPreview(false);
+  if (!inp.value) return showToast("Select State and Facility first.", "warn");
+  inp.focus();
+  inp.select();
+  inp.setSelectionRange(0, 99999);
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  if (ok) {
+    showToast("Live survey URL copied to clipboard.", "ok");
+  } else {
+    showToast("Press Ctrl+C to copy the highlighted URL.", "info");
+  }
+}
+
+function getHiddenQrDataUrl() {
+  const canvas = getEl("qr-hidden").querySelector("canvas");
+  if (canvas) return canvas.toDataURL("image/png");
+  const img = getEl("qr-hidden").querySelector("img");
+  return img?.src || null;
+}
+
+async function downloadPosterPdf() {
+  const data = refreshPreview(false);
+  if (!data) return showToast("Select State and Facility before downloading PDF.", "warn");
+  if (!data.shortInfo.empty && !data.shortInfo.valid) {
+    return showToast("Fix or clear the invalid Short URL override before downloading PDF.", "err");
+  }
+  if (!window.jspdf?.jsPDF) {
+    return showToast("PDF engine (jsPDF) is unavailable offline.", "err");
+  }
+
+  await new Promise((r) => setTimeout(r, 70));
+  const qrDataUrl = getHiddenQrDataUrl();
+  if (!qrDataUrl) return showToast("QR code generation failed. Click Refresh Poster Preview.", "err");
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const w = 210;
+    const h = 297;
+    const cx = w / 2;
+    const margin = 10;
+
+    doc.setLineWidth(0.6);
+    doc.setDrawColor(0);
+    doc.rect(margin, margin, w - margin * 2, h - margin * 2);
+
+    let cursorY = margin + 12;
+    const logoUrl = getActiveLogoDataUrl();
+    if (logoUrl) {
+      try {
+        const img = await loadImageObj(logoUrl);
+        const maxH = 30;
+        let iw = 48;
+        let ih = iw * (img.height / img.width);
+        if (ih > maxH) {
+          ih = maxH;
+          iw = ih * (img.width / img.height);
+        }
+        const fmt = logoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
+        doc.addImage(img, fmt, cx - iw / 2, cursorY, iw, ih);
+        cursorY += ih + 5;
+      } catch {
+        cursorY += 20;
+      }
+    } else {
+      cursorY += 20;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(0);
+    doc.text(data.copy.org, cx, cursorY, { align: "center" });
+    cursorY += 4;
+    doc.setLineWidth(0.5);
+    doc.line(cx - 72, cursorY, cx + 72, cursorY);
+    cursorY += 8;
+
+    doc.setFontSize(15.5);
+    doc.setTextColor(30, 58, 138);
+    if (data.isMypsq) {
+      doc.text(data.copy.mypsqTitle[0], cx, cursorY, { align: "center" });
+      cursorY += 7;
+      doc.text(data.copy.mypsqTitle[1], cx, cursorY, { align: "center" });
+      cursorY += 10;
+      doc.setFontSize(23);
+      doc.setTextColor(71, 85, 105);
+      doc.text("MyPSQ", cx, cursorY, { align: "center" });
+    } else {
+      const titleLines = doc.splitTextToSize((data.formDef?.name || data.copy.customSub).toUpperCase(), w - 36);
+      doc.text(titleLines, cx, cursorY, { align: "center" });
+      cursorY += titleLines.length * 7 + 4;
+      doc.setFontSize(18);
+      doc.setTextColor(71, 85, 105);
+      doc.text("MyQ-Core", cx, cursorY, { align: "center" });
+    }
+
+    const footerBottom = h - margin - 13;
+    let currentY = footerBottom;
+
+    const urlFontSize = data.displayUrl.length > 70 ? 8.5 : data.displayUrl.length > 48 ? 10 : 12;
+    doc.setFont("courier", "bold");
+    doc.setFontSize(urlFontSize);
+    doc.setTextColor(29, 78, 216);
+    const linkLines = doc.splitTextToSize(data.displayUrl, w - 34);
+    const linkStep = urlFontSize * 0.44;
+    const linkBlockH = linkLines.length * linkStep;
+    doc.text(linkLines, cx, footerBottom - linkBlockH + linkStep, { align: "center" });
+    currentY -= linkBlockH + 3;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(75, 85, 99);
+    doc.text(data.copy.visit, cx, currentY - 1, { align: "center" });
+    currentY -= 8;
+
+    doc.setFontSize(13);
+    doc.setTextColor(0);
+    doc.text(data.copy.or, cx, currentY, { align: "center" });
+    currentY -= 7;
+
+    const qrSize = 68;
+    const qrTop = currentY - qrSize - 4;
+    doc.setLineWidth(0.7);
+    doc.setDrawColor(0);
+    doc.rect(cx - qrSize / 2 - 2, qrTop - 2, qrSize + 4, qrSize + 4);
+    doc.addImage(qrDataUrl, "PNG", cx - qrSize / 2, qrTop, qrSize, qrSize);
+
+    currentY = qrTop - 7;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(0);
+    doc.text(data.copy.scan, cx, currentY, { align: "center" });
+
+    const spaceTop = cursorY + 8;
+    const spaceBottom = currentY - 10;
+    const availH = Math.max(spaceBottom - spaceTop, 28);
+
+    let deptStr = data.service || "";
+    if (data.detail) deptStr += deptStr ? ` – ${data.detail}` : data.detail;
+    const typeStr = data.ptype ? (data.ptype === "inpatient" ? data.copy.inpatient : data.copy.outpatient) : "";
+
+    const measure = (sc) => {
+      const lblS = 11.5 * sc;
+      const hospS = 18.5 * sc;
+      const deptS = 14.5 * sc;
+      const typeS = 12.5 * sc;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(hospS);
+      const hospLines = doc.splitTextToSize(data.hospital.toUpperCase(), w - 36);
+      doc.setFontSize(deptS);
+      const deptLines = deptStr ? doc.splitTextToSize(deptStr.toUpperCase(), w - 36) : [];
+
+      const hospStep = hospS * 0.42;
+      const deptStep = deptS * 0.42;
+      const totalH = (lblS * 0.45 + 3) + (hospLines.length * hospStep + 3) + (deptLines.length ? deptLines.length * deptStep + 3 : 0) + (typeStr ? typeS * 0.45 : 0);
+      return { lblS, hospS, deptS, typeS, hospLines, deptLines, hospStep, deptStep, totalH };
+    };
+
+    let layout = measure(1);
+    for (let s = 0.92; layout.totalH > availH && s >= 0.62; s -= 0.05) {
+      layout = measure(s);
+    }
+
+    let y = spaceTop + Math.max((availH - layout.totalH) / 2, 0) + layout.lblS * 0.35;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(layout.lblS);
+    doc.setTextColor(0);
+    doc.text(data.copy.loc, cx, y, { align: "center" });
+    const lw = doc.getTextWidth(data.copy.loc);
+    doc.setLineWidth(0.35);
+    doc.line(cx - lw / 2, y + 1, cx + lw / 2, y + 1);
+    y += layout.hospStep + 3;
+
+    doc.setFontSize(layout.hospS);
+    doc.text(layout.hospLines, cx, y, { align: "center" });
+    y += layout.hospLines.length * layout.hospStep + 2;
+
+    if (layout.deptLines.length) {
+      doc.setFontSize(layout.deptS);
+      doc.setTextColor(30, 58, 138);
+      doc.text(layout.deptLines, cx, y, { align: "center" });
+      y += layout.deptLines.length * layout.deptStep + 2;
+    }
+
+    if (typeStr) {
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(layout.typeS);
+      doc.setTextColor(75, 85, 99);
+      doc.text(typeStr, cx, y, { align: "center" });
+    }
+
+    const prefix = data.isMypsq ? "MyPSQ_Poster" : "Survey_Poster";
+    doc.save(`${prefix}_${data.hospital.replace(/[^a-z0-9]/gi, "_")}.pdf`);
+    showToast("A4 vector QR poster PDF downloaded.", "ok");
+  } catch (err) {
+    showToast(err?.message || "Failed to generate A4 PDF.", "err");
+  }
+}
+
+requireAuth({
+  minRank: 1,
+  pageKey: "poster",
+  pageTitle: "QR Poster Generator",
+  pageSubtitle: "Printable A4 MyPSQ & Public Survey QR Posters · Ministry of Health Malaysia",
+  onReady: async (profile) => {
+    pg.user = profile;
+    const [facilities, publicForms, defaultCrest] = await Promise.all([
+      listFacilities(),
+      listFormDefinitions(true).catch(() => []),
+      loadImageToDataUrl(APP_CONFIG.crestPath)
+    ]);
+
+    pg.facilities = facilities;
+    pg.publicForms = publicForms.filter((f) => f.active !== false);
+    pg.defaultLogoDataUrl = defaultCrest;
+
+    const statusEl = getEl("pg-logo-status");
+    if (defaultCrest) {
+      statusEl.textContent = "Official crest loaded from ./images/jata-negara.png";
+    } else {
+      statusEl.textContent = "Place jata-negara.png in ./images/ or upload a custom logo above.";
+    }
+    updateLogoPreview();
+
+    const targetSel = getEl("pg-target-form");
+    targetSel.innerHTML = `<option value="MYPSQ">MyPSQ — Malaysia Patient Satisfaction Questionnaire</option>` +
+      pg.publicForms.map((f) => `<option value="${esc(f.id)}">[Public Form] ${esc(f.name)}</option>`).join("");
+
+    populateStates();
+    populateServices();
+
+    getEl("pg-target-form").addEventListener("change", () => refreshPreview(false));
+    getEl("pg-poster-lang").addEventListener("change", () => refreshPreview(false));
+    getEl("pg-default-lang").addEventListener("change", () => refreshPreview(false));
+    getEl("pg-state").addEventListener("change", () => {
+      populateHospitals();
+      schedulePreview();
+    });
+    getEl("pg-hospital").addEventListener("change", schedulePreview);
+    getEl("pg-service").addEventListener("change", schedulePreview);
+
+    document.querySelectorAll('input[name="pg-ptype"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        syncPatientTypeControls();
+        schedulePreview();
+      });
+    });
+
+    getEl("pg-clear-type").addEventListener("click", () => {
+      document.querySelectorAll('input[name="pg-ptype"]').forEach((r) => { r.checked = false; });
+      syncPatientTypeControls();
+      schedulePreview();
+    });
+
+    getEl("pg-detail").addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/[^a-zA-Z0-9\s\(\)\'\-]/g, "");
+      schedulePreview();
+    });
+
+    getEl("pg-short-url").addEventListener("input", schedulePreview);
+
+    getEl("pg-logo-file").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        pg.customLogoDataUrl = ev.target.result;
+        getEl("pg-reset-logo").classList.remove("hidden");
+        getEl("pg-logo-status").textContent = `Custom logo active: ${file.name}`;
+        updateLogoPreview();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    getEl("pg-reset-logo").addEventListener("click", () => {
+      pg.customLogoDataUrl = null;
+      getEl("pg-logo-file").value = "";
+      getEl("pg-reset-logo").classList.add("hidden");
+      getEl("pg-logo-status").textContent = pg.defaultLogoDataUrl
+        ? "Official crest restored from ./images/jata-negara.png"
+        : "Custom logo cleared.";
+      updateLogoPreview();
+    });
+
+    getEl("pg-btn-copy").addEventListener("click", copyGeneratedLink);
+    getEl("pg-btn-refresh").addEventListener("click", () => refreshPreview(true));
+    getEl("pg-btn-pdf").addEventListener("click", downloadPosterPdf);
+
+    getEl("pg-zoom-out").addEventListener("click", () => {
+      pg.scale = Math.max(0.25, pg.scale - 0.08);
+      applyScale();
+    });
+    getEl("pg-zoom-in").addEventListener("click", () => {
+      pg.scale = Math.min(1.5, pg.scale + 0.08);
+      applyScale();
+    });
+    getEl("pg-zoom-fit").addEventListener("click", zoomFit);
+
+    let rTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(rTimer);
+      rTimer = setTimeout(zoomFit, 150);
+    });
+
+    syncPatientTypeControls();
+    refreshPreview(false);
+    setTimeout(zoomFit, 120);
+  }
+});
+</script>
+</body>
+</html>
