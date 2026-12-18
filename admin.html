@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Administration Portal — MyQ-Core | Ministry of Health Malaysia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/core.css">
+<link rel="stylesheet" href="./css/components.css">
+</head>
+<body data-theme="dark">
+
+<div id="print-sheet"></div>
+
+<div class="app-shell">
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <aside id="app-sidebar" class="sidebar"></aside>
+
+  <div class="main-wrap">
+    <header id="app-topbar" class="topbar"></header>
+
+    <main id="page-body" class="page-body">
+      <div id="adm-loading" class="empty-state" style="padding:4rem 1rem;">
+        <div class="spinner"></div>
+        <div style="margin-top:0.75rem;font-weight:600;">Loading governance &amp; directory services...</div>
+      </div>
+
+      <div id="adm-content" class="hidden" style="display:flex;flex-direction:column;gap:1rem;">
+        <div class="page-head" style="margin-bottom:0.25rem;">
+          <div>
+            <div class="page-eyebrow">System Governance · Delegated RBAC</div>
+            <h1 class="page-title">Administration &amp; Governance Portal</h1>
+            <p class="page-desc">Manage staff access tiers, Skip-Level approval pipelines, HL7 FHIR R4 &amp; batch integrations, facility hierarchy (HQ / JKN / PKD / Facilities), and security audit trails.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+            <button type="button" id="adm-btn-provision-user" class="btn btn-primary btn-sm">+ Provision Staff Account</button>
+            <button type="button" id="adm-btn-add-fac" class="btn btn-brass btn-sm hidden">+ Register Facility</button>
+          </div>
+        </div>
+
+        <div id="adm-kpi-grid" class="kpi-grid"></div>
+
+        <div class="seg-tabs">
+          <button type="button" class="seg-tab active" data-adm-tab="users">Users &amp; Approvals</button>
+          <button type="button" class="seg-tab" data-adm-tab="workflows">Workflow &amp; SLA</button>
+          <button type="button" class="seg-tab" data-adm-tab="integrations">Integrations &amp; FHIR</button>
+          <button type="button" class="seg-tab" data-adm-tab="facilities">HQ / JKN / PKD / Facilities</button>
+          <button type="button" class="seg-tab" data-adm-tab="audit">Immutable Audit Ledger</button>
+        </div>
+
+        <section id="adm-pane-users" class="view-pane active" style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="card">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <span class="card-title" style="color:var(--crimson);">Pending Staff &amp; Facility Registrations</span>
+                <span id="adm-pending-pill" class="tag tag-crimson">0 Pending</span>
+              </div>
+              <span class="hint" style="margin:0;">Delegated approval enforced — administrators may only approve equal or lower authority tiers within their assigned scope.</span>
+            </div>
+            <div id="adm-pending-list" style="padding:1rem;display:flex;flex-direction:column;gap:0.6rem;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <span class="card-title" style="color:var(--accent);">Authorized Staff Directory</span>
+                <span id="adm-users-pill" class="tag tag-accent">0 Users</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <input type="text" id="adm-user-search" class="inp" placeholder="Search name, email, facility..." style="width:13.5rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                <select id="adm-user-role-flt" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                  <option value="">All Roles</option>
+                  <option value="HQ">MoH HQ</option>
+                  <option value="COMMITTEE">Committee</option>
+                  <option value="JKN">JKN (State)</option>
+                  <option value="PKD">PKD (District)</option>
+                  <option value="FACILITY_APPROVER">Facility Approver</option>
+                  <option value="FACILITY_PIC">Facility PIC</option>
+                </select>
+                <select id="adm-user-status-flt" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                  <option value="">All Statuses</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="SUSPENDED">Suspended</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Staff Profile</th>
+                    <th>Access Tier</th>
+                    <th>Facility &amp; Scope</th>
+                    <th>Assigned Initiatives</th>
+                    <th>Status</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="adm-pane-workflows" class="view-pane">
+          <div style="display:flex;flex-direction:column;gap:0.85rem;">
+            <div class="card card-pad" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+              <div>
+                <div class="card-title" style="color:var(--accent);">Skip-Level Routing &amp; SLA Thresholds</div>
+                <div class="hint">Click stage nodes to enable or skip intermediate tiers per module. MoH HQ remains the final oversight anchor. Editable by HQ System Administrators.</div>
+              </div>
+              <button type="button" id="adm-btn-init-wf" class="btn btn-brass btn-sm hidden">Initialize Default National Workflows</button>
+            </div>
+            <div id="adm-wf-grid" class="form-grid cols-2"></div>
+          </div>
+        </section>
+
+        <section id="adm-pane-integrations" class="view-pane">
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+            <div class="card card-pad">
+              <div class="card-title" style="color:var(--emerald);margin-bottom:0.55rem;">Cloud Infrastructure &amp; Security Posture</div>
+              <div id="int-fb-status"></div>
+            </div>
+
+            <div class="form-grid cols-2" style="gap:1rem;">
+              <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.75rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+                  <div>
+                    <div class="card-title" style="color:var(--accent);">HL7 FHIR R4 — LIS / EMR Ingestion</div>
+                    <div class="hint">Ingest Microbiology <code>DiagnosticReport</code> or <code>Bundle</code> payloads directly into MDRO 2.0 with automatic AES-GCM PII encryption.</div>
+                  </div>
+                  <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                    <button type="button" id="int-btn-sample-fhir" class="btn btn-xs">Generate Sample</button>
+                    <button type="button" id="int-btn-ingest-fhir" class="btn btn-primary btn-xs">Ingest FHIR → MDRO 2.0</button>
+                  </div>
+                </div>
+                <textarea id="int-fhir-json" class="inp font-mono" rows="12" style="font-size:0.74rem;"></textarea>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:1rem;">
+                <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.7rem;">
+                  <div class="card-title" style="color:var(--brass);">Encrypted Clinical File &amp; Batch Importer</div>
+                  <div class="hint" style="margin:0;">Decrypt and ingest offline <code>.ir</code>, <code>.rca</code>, or consolidated <code>.psbatch</code> bundles directly into Cloud Firestore under your active authorization scope.</div>
+                  <label class="dropzone" for="int-legacy-upload" style="padding:1.25rem;">
+                    <input type="file" id="int-legacy-upload" accept=".ir,.rca,.psbatch,.json" multiple class="hidden">
+                    <div style="font-weight:800;font-size:0.86rem;">Select .ir, .rca, or .psbatch files to ingest into Cloud</div>
+                    <div class="hint" style="margin-top:0.25rem;">AES-GCM decryption &amp; PII re-encryption applied automatically.</div>
+                  </label>
+                </div>
+
+                <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.7rem;">
+                  <div class="card-title" style="color:var(--violet);">Outbound HTTPS Event Webhook</div>
+                  <div class="hint" style="margin:0;">Dispatch de-identified status notifications to external hospital information systems or monitoring gateways (HQ only).</div>
+                  <div>
+                    <label class="lbl" for="int-wh-url">Webhook Endpoint URL (HTTPS)</label>
+                    <input type="url" id="int-wh-url" class="inp font-mono" placeholder="https://gateway.moh.gov.my/webhooks/myq-core">
+                  </div>
+                  <label class="check-opt">
+                    <input type="checkbox" id="int-wh-enabled">
+                    <span>Enable outbound notifications on critical clinical alerts</span>
+                  </label>
+                  <div style="display:flex;justify-content:flex-end;gap:0.4rem;">
+                    <button type="button" id="int-wh-test" class="btn btn-sm">Send Health Ping</button>
+                    <button type="button" id="int-wh-save" class="btn btn-primary btn-sm">Save Webhook</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="adm-pane-facilities" class="view-pane">
+          <div class="card">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <span class="card-title" style="color:var(--brass);">National Facility &amp; Administrative Hierarchy</span>
+                <span id="adm-fac-pill" class="tag tag-brass">0 Facilities</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <input type="text" id="adm-fac-search" class="inp" placeholder="Search code, hospital, PKD, JKN..." style="width:14rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                <select id="adm-fac-state-flt" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;"></select>
+                <select id="adm-fac-type-flt" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;"></select>
+              </div>
+            </div>
+            <div class="tbl-wrap" style="max-height:36rem;">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Facility / Office Name</th>
+                    <th>Category / Tier</th>
+                    <th>State</th>
+                    <th>Parent Programme</th>
+                    <th>Status</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-fac-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="adm-pane-audit" class="view-pane">
+          <div class="card">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <span class="card-title" style="color:var(--emerald);">Immutable Security &amp; Governance Audit Ledger</span>
+                <span id="adm-audit-pill" class="tag tag-emerald">0 Events</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <input type="text" id="adm-audit-search" class="inp" placeholder="Search actor, action, ref..." style="width:13.5rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                <select id="adm-audit-mod" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                  <option value="ALL">All Modules</option>
+                  <option value="AUTH">Authentication</option>
+                  <option value="IR">IR 3.0</option>
+                  <option value="RCA">RCA²</option>
+                  <option value="MDRO">MDRO 2.0</option>
+                  <option value="FORM_ENGINE">Form Engine</option>
+                  <option value="ANALYTICS">Analytics</option>
+                  <option value="ADMIN">Administration</option>
+                  <option value="INTEGRATIONS">Integrations</option>
+                </select>
+                <button type="button" id="adm-btn-export-audit" class="btn btn-sm">Export Audit CSV</button>
+              </div>
+            </div>
+            <div class="tbl-wrap" style="max-height:36rem;">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Module</th>
+                    <th>Actor &amp; Role</th>
+                    <th>Scope / Facility</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="modal-user-editor" class="modal-bg">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3 id="um-title" class="font-display" style="font-size:1.05rem;font-weight:800;">Provision Staff Account</h3>
+      <button type="button" id="um-btn-close" class="btn btn-xs">✕</button>
+    </div>
+    <form id="form-user-editor" style="display:flex;flex-direction:column;gap:0.85rem;">
+      <div class="form-grid cols-2">
+        <div>
+          <label class="lbl req" for="um-name">Full Name</label>
+          <input type="text" id="um-name" class="inp" placeholder="e.g. Dr. Hafiz bin Roslan" required>
+        </div>
+        <div>
+          <label class="lbl req" for="um-email">Official Email</label>
+          <input type="email" id="um-email" class="inp" placeholder="name@moh.gov.my" required>
+        </div>
+      </div>
+
+      <div id="um-password-wrap" class="form-grid cols-2">
+        <div>
+          <label class="lbl req" for="um-password">Initial Password (min 8 chars)</label>
+          <input type="password" id="um-password" class="inp" minlength="8" placeholder="Temporary password for first login">
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <div class="hint" style="margin:0;">Provisioned using an isolated auth client so your current administrator session remains uninterrupted.</div>
+        </div>
+      </div>
+
+      <div class="form-grid cols-2">
+        <div>
+          <label class="lbl" for="um-desig">Designation &amp; Grade</label>
+          <input type="text" id="um-desig" class="inp" placeholder="e.g. Infection Control Nurse U6">
+        </div>
+        <div>
+          <label class="lbl" for="um-phone">Contact Phone</label>
+          <input type="text" id="um-phone" class="inp" placeholder="01X-XXXXXXX">
+        </div>
+      </div>
+
+      <div class="form-grid cols-3">
+        <div>
+          <label class="lbl req" for="um-role">Access Tier (RBAC)</label>
+          <select id="um-role" class="inp" required></select>
+        </div>
+        <div>
+          <label class="lbl req" for="um-state">State</label>
+          <select id="um-state" class="inp" required></select>
+        </div>
+        <div>
+          <label class="lbl req" for="um-program">Parent Programme</label>
+          <select id="um-program" class="inp" required></select>
+        </div>
+      </div>
+
+      <div class="form-grid cols-3">
+        <div class="span-2">
+          <label class="lbl req" for="um-facility">Assigned Facility / Office</label>
+          <select id="um-facility" class="inp" required></select>
+        </div>
+        <div id="um-status-wrap" class="hidden">
+          <label class="lbl" for="um-status">Account Status</label>
+          <select id="um-status" class="inp">
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="PENDING">PENDING</option>
+            <option value="SUSPENDED">SUSPENDED</option>
+            <option value="REJECTED">REJECTED</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="lbl">Authorized Quality Initiatives</label>
+        <div id="um-initiatives" class="check-grid" style="margin-top:0.25rem;"></div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" id="um-btn-cancel" class="btn btn-sm">Cancel</button>
+        <button type="submit" id="um-btn-save" class="btn btn-primary btn-sm">Save User Profile</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="modal-facility-editor" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="fm-title" class="font-display" style="font-size:1.05rem;font-weight:800;">Register Facility / Office</h3>
+      <button type="button" id="fm-btn-close" class="btn btn-xs">✕</button>
+    </div>
+    <form id="form-facility-editor" style="display:flex;flex-direction:column;gap:0.8rem;">
+      <div class="form-grid cols-3">
+        <div>
+          <label class="lbl req" for="fm-code">Facility Code</label>
+          <input type="text" id="fm-code" class="inp font-mono" style="text-transform:uppercase;" maxlength="18" placeholder="e.g. KKB" required>
+        </div>
+        <div class="span-2">
+          <label class="lbl req" for="fm-name">Official Name</label>
+          <input type="text" id="fm-name" class="inp" placeholder="e.g. Klinik Kesihatan Bangi" required>
+        </div>
+      </div>
+      <div class="form-grid cols-2">
+        <div>
+          <label class="lbl req" for="fm-type">Category / Tier</label>
+          <select id="fm-type" class="inp" required></select>
+        </div>
+        <div>
+          <label class="lbl req" for="fm-state">State</label>
+          <select id="fm-state" class="inp" required></select>
+        </div>
+      </div>
+      <div class="form-grid cols-2">
+        <div>
+          <label class="lbl req" for="fm-program">Parent Programme</label>
+          <select id="fm-program" class="inp" required></select>
+        </div>
+        <div>
+          <label class="lbl" for="fm-pkd">Supervising PKD / PKPD</label>
+          <select id="fm-pkd" class="inp"></select>
+        </div>
+      </div>
+      <label class="check-opt">
+        <input type="checkbox" id="fm-active" checked>
+        <span>Active in Facility Directory</span>
+      </label>
+      <div class="modal-foot">
+        <button type="button" id="fm-btn-cancel" class="btn btn-sm">Cancel</button>
+        <button type="submit" id="fm-btn-save" class="btn btn-brass btn-sm">Save Facility</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="modal-admin-confirm" class="modal-bg">
+  <div class="modal-box" style="max-width:26rem;">
+    <div class="modal-head">
+      <h3 id="del-confirm-title" class="font-display" style="font-size:1rem;font-weight:800;color:var(--crimson);">Confirm Action</h3>
+      <button type="button" id="del-confirm-close" class="btn btn-xs">✕</button>
+    </div>
+    <p id="del-confirm-msg" class="page-desc" style="margin-bottom:0.5rem;"></p>
+    <div class="modal-foot">
+      <button type="button" id="del-confirm-cancel" class="btn btn-sm">Cancel</button>
+      <button type="button" id="del-confirm-btn" class="btn btn-danger btn-sm">Confirm Removal</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+import { requireAuth } from "./js/auth-guard.js";
+import { initAdmin } from "./js/module-admin.js";
+
+requireAuth({
+  minRank: 2,
+  pageKey: "admin",
+  pageTitle: "Administration & Governance Portal",
+  pageSubtitle: "Users, Skip-Level Workflows, HL7 FHIR Integrations & Facility Hierarchy",
+  onReady: async (profile) => {
+    await initAdmin(profile);
+  }
+});
+</script>
+</body>
+</html>
