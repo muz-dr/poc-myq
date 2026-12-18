@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Public Feedback Portal (MyPSQ) — MyQ-Core | Ministry of Health Malaysia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/core.css">
+<link rel="stylesheet" href="./css/components.css">
+</head>
+<body data-theme="dark">
+
+<noscript>
+  <div style="background:#c5303e;color:#ffffff;padding:0.9rem;text-align:center;font-weight:700;font-size:0.85rem;">
+    JavaScript is required to submit this survey. Please open this link using Chrome or Safari.
+  </div>
+</noscript>
+
+<div id="pub-webview-warn" class="hidden no-print" style="background:var(--brass);color:#10161b;padding:0.75rem 1rem;text-align:center;font-size:0.82rem;font-weight:700;">
+  Notice: You are viewing this form inside an in-app browser. Please open it in Chrome or Safari via the menu button to ensure reliable submission.
+</div>
+
+<div class="public-shell">
+  <div class="card" style="overflow:hidden;">
+    <header class="public-hero">
+      <div id="pub-crest" class="public-crest"></div>
+      <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#f3c96b;">Ministry of Health Malaysia</div>
+      <h1 id="pub-hero-title" class="font-display" style="font-size:1.55rem;font-weight:800;margin-top:0.3rem;color:#ffffff;line-height:1.25;">Malaysia Patient Satisfaction Questionnaire (MyPSQ)</h1>
+      <p id="pub-hero-sub" style="font-size:0.82rem;color:#cbe5ec;margin:0.35rem 0 0;">Ministry of Health Malaysia · Public Patient Experience Feedback</p>
+    </header>
+
+    <div class="no-print" style="padding:0.85rem 1.25rem;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;flex:1;min-width:14rem;">
+        <select id="pub-form-switcher" class="inp" style="max-width:22rem;padding:0.38rem 0.65rem;font-size:0.8rem;font-weight:700;" aria-label="Select Public Survey">
+          <option value="MYPSQ">MyPSQ — Malaysia Patient Satisfaction Questionnaire</option>
+        </select>
+        <div id="pub-lang-wrap" style="display:inline-flex;align-items:center;gap:0.35rem;">
+          <select id="pub-lang-select" class="inp" style="width:auto;padding:0.38rem 0.65rem;font-size:0.8rem;font-weight:700;" aria-label="Select Language">
+            <option value="en">English</option>
+            <option value="ms">Bahasa Malaysia</option>
+            <option value="zh">中文 (Mandarin)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="iban">Bahasa Iban</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+        <button type="button" id="pub-theme-btn" data-theme-toggle class="btn btn-sm">Light</button>
+        <button type="button" id="pub-print-btn" class="btn btn-sm">Print</button>
+        <button type="button" id="pub-reset-btn" class="btn btn-danger btn-sm">Reset</button>
+        <a href="./login.html" class="btn btn-ghost btn-sm">Staff Sign In</a>
+      </div>
+    </div>
+
+    <main style="padding:1.35rem 1.4rem 1.75rem;">
+      <div id="pub-loading" class="empty-state" style="padding:3.5rem 1rem;">
+        <div class="spinner"></div>
+        <div style="margin-top:0.7rem;font-weight:600;">Preparing public survey portal...</div>
+      </div>
+
+      <div id="pub-mypsq-wrap" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem;">
+          <div id="mypsq-intro" class="alert" style="flex:1;margin:0;font-size:0.8rem;"></div>
+          <span id="mypsq-quota-badge" class="tag tag-accent">Location Submissions: —</span>
+        </div>
+
+        <form id="mypsq-form" style="display:flex;flex-direction:column;gap:1.15rem;">
+          <section class="card-sub" style="padding:1.15rem;border-left:4px solid var(--accent);">
+            <h2 id="mypsq-sec-a-title" class="font-display" style="font-size:1.05rem;font-weight:800;color:var(--accent);padding-bottom:0.55rem;margin-bottom:0.95rem;border-bottom:1px solid var(--border);">Section A: Demographic Information</h2>
+
+            <div class="form-grid cols-2" style="margin-bottom:0.9rem;">
+              <div>
+                <label id="mypsq-state-lbl" class="lbl req" for="mypsq-state">State</label>
+                <select id="mypsq-state" class="inp" required></select>
+              </div>
+              <div>
+                <label id="mypsq-hosp-lbl" class="lbl req" for="mypsq-hospital">Hospital / Facility</label>
+                <select id="mypsq-hospital" class="inp" required></select>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:0.9rem;">
+              <div>
+                <label id="mypsq-gender-lbl" class="lbl req">Gender</label>
+                <div id="mypsq-gender-opts" class="form-grid cols-2" style="gap:0.5rem;"></div>
+              </div>
+              <div>
+                <label id="mypsq-age-lbl" class="lbl req">Age Group</label>
+                <div id="mypsq-age-opts" class="form-grid cols-3" style="gap:0.5rem;"></div>
+              </div>
+              <div>
+                <label id="mypsq-eth-lbl" class="lbl req">Ethnicity</label>
+                <div id="mypsq-eth-opts" class="form-grid cols-3" style="gap:0.5rem;"></div>
+              </div>
+              <div>
+                <label id="mypsq-mar-lbl" class="lbl req">Marital Status</label>
+                <div id="mypsq-mar-opts" class="form-grid cols-3" style="gap:0.5rem;"></div>
+              </div>
+              <div>
+                <label id="mypsq-edu-lbl" class="lbl req">Highest Education Level</label>
+                <div id="mypsq-edu-opts" class="form-grid cols-2" style="gap:0.5rem;"></div>
+              </div>
+              <div>
+                <label id="mypsq-occ-lbl" class="lbl req">Occupational Status</label>
+                <div id="mypsq-occ-opts" class="form-grid cols-4" style="gap:0.5rem;"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card-sub" style="padding:1.15rem;border-left:4px solid var(--brass);">
+            <h2 id="mypsq-sec-b-title" class="font-display" style="font-size:1.05rem;font-weight:800;color:var(--brass);padding-bottom:0.55rem;margin-bottom:0.95rem;border-bottom:1px solid var(--border);">Section B: Treatment Context</h2>
+
+            <div style="margin-bottom:0.9rem;">
+              <label id="mypsq-treat-lbl" class="lbl req">Treatment Category</label>
+              <div id="mypsq-treat-opts" style="display:flex;flex-direction:column;gap:0.55rem;margin-top:0.35rem;"></div>
+            </div>
+
+            <div>
+              <label id="mypsq-service-lbl" class="lbl req" for="mypsq-service">Primary Department / Service Evaluated</label>
+              <select id="mypsq-service" class="inp" required></select>
+            </div>
+          </section>
+
+          <section class="card-sub" style="padding:1.15rem;border-left:4px solid var(--emerald);">
+            <h2 id="mypsq-sec-c-title" class="font-display" style="font-size:1.05rem;font-weight:800;color:var(--emerald);padding-bottom:0.55rem;margin-bottom:0.95rem;border-bottom:1px solid var(--border);">Section C: Service Quality Evaluation (MyPSQ)</h2>
+            <div id="mypsq-questions-wrap" style="display:flex;flex-direction:column;gap:0.85rem;"></div>
+          </section>
+
+          <section class="card-sub" style="padding:1.15rem;border-left:4px solid var(--accent);">
+            <div style="display:flex;flex-direction:column;gap:0.9rem;">
+              <div>
+                <h2 id="mypsq-comments-title" class="font-display" style="font-size:0.98rem;font-weight:800;margin-bottom:0.45rem;">Comments &amp; Suggestions</h2>
+                <textarea id="mypsq-comments" class="inp" rows="4"></textarea>
+              </div>
+              <div>
+                <h2 id="mypsq-appraisal-title" class="font-display" style="font-size:0.98rem;font-weight:800;margin-bottom:0.45rem;">Positive Experience or Staff Appreciation</h2>
+                <textarea id="mypsq-appraisal" class="inp" rows="3"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="card-sub" style="padding:1.15rem;border-left:4px solid var(--violet);">
+            <h2 id="mypsq-sec-d-title" class="font-display" style="font-size:1.05rem;font-weight:800;color:var(--violet);padding-bottom:0.55rem;margin-bottom:0.95rem;border-bottom:1px solid var(--border);">Section D: Infrastructure &amp; Amenities Evaluation</h2>
+            <div style="font-weight:700;font-size:0.9rem;">
+              <span id="mypsq-fac-q-text"></span> <span style="color:var(--crimson);">*</span>
+            </div>
+            <div id="mypsq-fac-scale" class="likert-5" style="margin-bottom:0.95rem;"></div>
+            <div id="mypsq-fac-tags-lbl" style="font-size:0.82rem;font-weight:700;color:var(--muted);"></div>
+            <div id="mypsq-fac-tags" class="infra-tags"></div>
+            <textarea id="mypsq-fac-comment" class="inp" rows="3"></textarea>
+          </section>
+
+          <div class="card-sub no-print" style="padding:0.9rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+            <div style="font-size:0.84rem;font-weight:700;">
+              <span id="mypsq-captcha-lbl">Security Check — What is</span>
+              <span id="mypsq-captcha-q" class="font-mono" style="color:var(--accent);font-weight:800;margin:0 0.25rem;"></span> ?
+            </div>
+            <input type="number" id="mypsq-captcha-a" class="inp font-mono" style="width:7.5rem;text-align:center;font-weight:800;" placeholder="Answer" required>
+          </div>
+
+          <button type="submit" id="mypsq-submit-btn" class="btn btn-primary btn-block no-print" style="padding:0.85rem 1.2rem;font-size:0.95rem;">
+            Submit Feedback
+          </button>
+        </form>
+
+        <footer id="mypsq-footer" style="text-align:center;font-size:0.76rem;color:var(--dim);margin-top:1.35rem;padding-top:1rem;border-top:1px solid var(--border);">
+          Ministry of Health Malaysia · MyQ-Core Public Feedback Portal (Simplified PSQ-18)
+        </footer>
+      </div>
+
+      <div id="pub-custom-wrap" class="hidden">
+        <p id="pf-desc" class="page-desc" style="margin-bottom:1rem;"></p>
+
+        <form id="pf-form" style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="card-sub" style="padding:1rem;">
+            <div class="form-grid cols-2">
+              <div>
+                <label class="lbl req" for="pf-state">State</label>
+                <select id="pf-state" class="inp" required></select>
+              </div>
+              <div>
+                <label class="lbl req" for="pf-facility">Hospital / Healthcare Facility</label>
+                <select id="pf-facility" class="inp" required></select>
+              </div>
+            </div>
+          </div>
+
+          <div id="pf-fields-wrap" style="display:flex;flex-direction:column;gap:0.9rem;"></div>
+          <div id="pf-formulas-wrap" class="hidden" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+
+          <div class="card-sub no-print" style="padding:0.9rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+            <div style="font-size:0.84rem;font-weight:700;">
+              Security Check — What is <span id="pf-captcha-q" class="font-mono" style="color:var(--accent);font-weight:800;margin:0 0.25rem;"></span> ?
+            </div>
+            <input type="number" id="pf-captcha-a" class="inp font-mono" style="width:7.5rem;text-align:center;font-weight:800;" placeholder="Answer" required>
+          </div>
+
+          <button type="submit" id="pf-submit-btn" class="btn btn-primary btn-block no-print" style="padding:0.85rem 1.2rem;font-size:0.95rem;">
+            Submit Response
+          </button>
+        </form>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="modal-pub-receipt" class="modal-bg">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3 id="pub-receipt-title" class="font-display" style="font-size:1.05rem;font-weight:800;">Feedback Receipt Summary</h3>
+      <button type="button" id="pub-receipt-close" class="btn btn-xs">✕</button>
+    </div>
+    <div id="pub-receipt-banner" class="alert ok" style="margin-bottom:0.85rem;font-weight:700;"></div>
+    <pre id="pub-receipt-summary" class="code-block" style="max-height:50vh;white-space:pre-wrap;"></pre>
+    <div class="modal-foot">
+      <button type="button" id="pub-receipt-print" class="btn btn-sm">Print Copy</button>
+      <button type="button" id="pub-receipt-done" class="btn btn-primary btn-sm">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+import { initPublicPortal } from "./js/module-public.js";
+window.addEventListener("DOMContentLoaded", initPublicPortal);
+</script>
+</body>
+</html>
