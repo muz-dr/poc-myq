@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Form Engine Studio — MyQ-Core | Ministry of Health Malaysia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="./css/core.css">
+<link rel="stylesheet" href="./css/components.css">
+</head>
+<body data-theme="dark">
+
+<div id="print-sheet"></div>
+
+<div class="app-shell">
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <aside id="app-sidebar" class="sidebar"></aside>
+
+  <div class="main-wrap">
+    <header id="app-topbar" class="topbar"></header>
+
+    <main id="page-body" class="page-body">
+      <div class="page-head">
+        <div>
+          <div class="page-eyebrow">Surveillance Architecture · No-Code Builder</div>
+          <h1 class="page-title">Form Engine Studio</h1>
+          <p class="page-desc">Design and publish clinical audits, registries, and public surveys with Matrix/Likert grids, repeating data tables, conditional logic, and automated KPI formulas.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <div class="seg-tabs">
+            <button type="button" class="seg-tab active" data-fe-tab="studio">Form Studio</button>
+            <button type="button" class="seg-tab" data-fe-tab="library">Published Library</button>
+          </div>
+          <button type="button" id="fe-btn-new" class="btn btn-sm">+ Blank Form</button>
+          <button type="button" id="fe-btn-preview" class="btn btn-brass btn-sm">Live Testbed</button>
+          <button type="button" id="fe-btn-publish" class="btn btn-primary btn-sm">Publish Instrument</button>
+        </div>
+      </div>
+
+      <section id="fe-pane-studio" class="view-pane active" style="display:flex;flex-direction:column;gap:1rem;">
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.85rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <span class="card-title" style="color:var(--accent);">1. Instrument Identity &amp; Routing</span>
+              <span id="fe-editing-tag" class="tag tag-neutral font-mono">New Unsaved Draft</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+              <span class="hint" style="margin:0;font-weight:700;">Templates:</span>
+              <button type="button" class="btn btn-xs" data-fe-preset="ipc_audit">Ward IPC Audit (Matrix + Table)</button>
+              <button type="button" class="btn btn-xs" data-fe-preset="dental_audit">Dental Sterilization Audit</button>
+              <button type="button" class="btn btn-xs" data-fe-preset="hpia_kpi">HPIA Indicator Return</button>
+            </div>
+          </div>
+
+          <div class="form-grid cols-3">
+            <div class="span-2">
+              <label class="lbl req" for="fe-name">Instrument Name</label>
+              <input type="text" id="fe-name" class="inp" placeholder="e.g. National Surgical Safety Checklist Compliance Audit">
+            </div>
+            <div>
+              <label class="lbl req" for="fe-program">Ministry Programme</label>
+              <select id="fe-program" class="inp"></select>
+            </div>
+          </div>
+
+          <div class="form-grid cols-3" style="align-items:end;">
+            <div class="span-2">
+              <label class="lbl" for="fe-desc">Description &amp; Scope</label>
+              <input type="text" id="fe-desc" class="inp" placeholder="Brief instructions or reporting frequency shown to facility users...">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.4rem;">
+              <label class="check-opt">
+                <input type="checkbox" id="fe-public">
+                <span style="color:var(--emerald);font-weight:700;">Enable Public Portal / QR Access</span>
+              </label>
+              <label class="check-opt">
+                <input type="checkbox" id="fe-active" checked>
+                <span>Active in Facility Workspace</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card-sub" style="padding:0.75rem 0.9rem;display:flex;flex-direction:column;gap:0.55rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <span class="lbl" style="margin:0;color:var(--brass);">Skip-Level Approval Pipeline</span>
+              <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs" data-wf-preset="hospital">Hospital (Fac → JKN → HQ)</button>
+                <button type="button" class="btn btn-xs" data-wf-preset="primary">Primary Care (Fac → PKD → JKN → HQ)</button>
+                <button type="button" class="btn btn-xs" data-wf-preset="national">National Committee</button>
+                <button type="button" class="btn btn-xs" data-wf-preset="direct">Direct to HQ</button>
+              </div>
+            </div>
+            <div id="fe-wf-track" class="wf-track"></div>
+          </div>
+        </div>
+
+        <div class="fe-studio-grid">
+          <div class="card card-pad" style="position:sticky;top:4.5rem;">
+            <div class="card-title" style="color:var(--accent);margin-bottom:0.65rem;">Element Palette</div>
+            <div id="fe-palette-list"></div>
+          </div>
+
+          <div class="card card-pad">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.75rem;">
+              <span class="card-title">2. Form Structure Canvas</span>
+              <span id="fe-field-count" class="tag tag-accent">0 Elements</span>
+            </div>
+            <div id="fe-canvas" class="fe-canvas"></div>
+          </div>
+
+          <div class="card card-pad" style="position:sticky;top:4.5rem;max-height:calc(100vh - 6rem);overflow-y:auto;">
+            <div class="card-title" style="color:var(--brass);margin-bottom:0.65rem;">Property Inspector</div>
+            <div id="fe-inspector"></div>
+          </div>
+        </div>
+
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.75rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+            <div>
+              <div class="card-title" style="color:var(--brass);">3. Automated KPI Formulas &amp; Benchmarks</div>
+              <div class="hint">Click any variable chip below to insert it into your formula expression. Evaluated safely without script execution.</div>
+            </div>
+            <button type="button" id="fe-btn-add-formula" class="btn btn-sm">+ Add KPI Formula</button>
+          </div>
+          <div id="fe-formula-tokens" style="display:flex;flex-wrap:wrap;gap:0.35rem;"></div>
+          <div id="fe-formulas-list" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+        </div>
+      </section>
+
+      <section id="fe-pane-library" class="view-pane">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" style="color:var(--accent);">Published Surveillance Instruments</span>
+            <span id="fe-lib-count" class="tag tag-accent">0 Published</span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Instrument Name</th>
+                  <th>Programme &amp; Capabilities</th>
+                  <th>Approval Pipeline</th>
+                  <th>Status</th>
+                  <th>Last Updated</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fe-lib-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="modal-fe-preview" class="modal-bg">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <div>
+        <span class="tag tag-brass">INTERACTIVE TESTBED</span>
+        <h3 id="fe-preview-title" class="font-display" style="font-size:1.1rem;font-weight:800;margin-top:0.25rem;">Form Preview</h3>
+      </div>
+      <button type="button" id="fe-btn-close-preview" class="btn btn-xs">✕</button>
+    </div>
+    <div id="fe-preview-body" style="display:flex;flex-direction:column;gap:0.85rem;max-height:60vh;overflow-y:auto;padding-right:0.25rem;"></div>
+    <div id="fe-preview-formulas" class="hidden" style="margin-top:0.9rem;display:flex;flex-direction:column;gap:0.45rem;"></div>
+    <div class="modal-foot">
+      <button type="button" id="fe-btn-done-preview" class="btn btn-primary btn-sm">Close Testbed</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-fe-delete" class="modal-bg">
+  <div class="modal-box" style="max-width:26rem;">
+    <div class="modal-head">
+      <h3 class="font-display" style="font-size:1rem;font-weight:800;color:var(--crimson);">Delete Surveillance Instrument</h3>
+      <button type="button" id="fe-btn-close-del" class="btn btn-xs">✕</button>
+    </div>
+    <p class="page-desc" style="margin-bottom:0.5rem;">Are you sure you want to delete <strong id="fe-del-name"></strong>? Existing submitted records remain preserved in the database, but this instrument will no longer appear for new entries.</p>
+    <div class="modal-foot">
+      <button type="button" id="fe-btn-cancel-del" class="btn btn-sm">Cancel</button>
+      <button type="button" id="fe-btn-confirm-del" class="btn btn-danger btn-sm">Delete Instrument</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+import { requireAuth } from "./js/auth-guard.js";
+import { initFormEngine } from "./js/module-form-engine.js";
+
+requireAuth({
+  minRank: 4,
+  pageKey: "form-engine",
+  pageTitle: "Form Engine Studio",
+  pageSubtitle: "No-Code Surveillance Builder · Matrix, Repeating Tables & KPI Formulas",
+  onReady: async (profile) => {
+    await initFormEngine(profile);
+  }
+});
+</script>
+</body>
+</html>
