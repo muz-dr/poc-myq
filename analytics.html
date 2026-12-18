@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analytics &amp; Dashboard — MyQ-Core | Ministry of Health Malaysia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="./css/core.css">
+<link rel="stylesheet" href="./css/components.css">
+</head>
+<body data-theme="dark">
+
+<div id="print-sheet"></div>
+
+<div class="app-shell">
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <aside id="app-sidebar" class="sidebar"></aside>
+
+  <div class="main-wrap">
+    <header id="app-topbar" class="topbar"></header>
+
+    <main id="page-body" class="page-body">
+      <div id="an-loading" class="empty-state" style="padding:4rem 1rem;">
+        <div class="spinner"></div>
+        <div style="margin-top:0.75rem;font-weight:600;">Aggregating role-scoped surveillance analytics...</div>
+      </div>
+
+      <div id="an-content" class="hidden" style="display:flex;flex-direction:column;gap:1rem;">
+        <div class="page-head" style="margin-bottom:0.25rem;">
+          <div>
+            <div class="page-eyebrow">Clinical Intelligence &amp; Epidemiology</div>
+            <h1 class="page-title">Analytics &amp; Executive Dashboard</h1>
+            <p class="page-desc">Customizable multi-programme analytics across IR 3.0, RCA², MDRO 2.0, MyPSQ Patient Satisfaction, and Form Engine instruments.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+            <span id="an-overlay-pill" class="tag tag-brass hidden"></span>
+            <button type="button" id="an-btn-clear-overlay" class="btn btn-danger btn-xs hidden">Clear Local Overlay</button>
+            <label class="btn btn-sm" style="cursor:pointer;">
+              Overlay .ir / .rca / .psbatch
+              <input type="file" id="an-overlay-input" accept=".ir,.rca,.psbatch,.json" multiple class="hidden">
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" data-export-mode="pdf">Print Executive PDF</button>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="form-grid cols-4" style="align-items:end;gap:0.75rem;">
+            <div>
+              <label class="lbl" for="flt-state">State Scope</label>
+              <select id="flt-state" class="inp"></select>
+            </div>
+            <div>
+              <label class="lbl" for="flt-facility">Facility Scope</label>
+              <select id="flt-facility" class="inp"></select>
+            </div>
+            <div class="form-grid cols-2" style="gap:0.45rem;">
+              <div>
+                <label class="lbl" for="flt-from">Date From</label>
+                <input type="date" id="flt-from" class="inp">
+              </div>
+              <div>
+                <label class="lbl" for="flt-to">Date To</label>
+                <input type="date" id="flt-to" class="inp">
+              </div>
+            </div>
+            <div style="display:flex;gap:0.45rem;justify-content:flex-end;flex-wrap:wrap;">
+              <button type="button" id="flt-reset" class="btn btn-sm">Reset Filters</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="an-kpi-grid" class="kpi-grid"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+          <div class="seg-tabs">
+            <button type="button" class="seg-tab active" data-an-tab="overview">Executive Overview</button>
+            <button type="button" class="seg-tab" data-an-tab="bi">Self-Service BI</button>
+            <button type="button" class="seg-tab" data-an-tab="explorer">Records Explorer</button>
+            <button type="button" class="seg-tab" data-an-tab="exports">Exports &amp; Reports</button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+            <button type="button" id="an-btn-add-widget" class="btn btn-brass btn-sm">+ Add Widget</button>
+            <button type="button" id="an-btn-save-layout" class="btn btn-ok btn-sm">Save Layout</button>
+            <button type="button" id="an-btn-reset-layout" class="btn btn-sm">Reset Layout</button>
+          </div>
+        </div>
+
+        <section id="an-pane-overview" class="view-pane active">
+          <div id="an-widget-grid" class="bi-grid"></div>
+        </section>
+
+        <section id="an-pane-bi" class="view-pane">
+          <div class="card card-pad" style="display:flex;flex-direction:column;gap:1rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:0.75rem;">
+              <div>
+                <div class="card-title" style="color:var(--accent);">Self-Service BI Chart Builder</div>
+                <div class="hint">Query any clinical module, MyPSQ public dataset, or published Form Engine instrument and pin charts directly to your Executive Overview.</div>
+              </div>
+              <button type="button" id="bi-btn-pin" class="btn btn-brass btn-sm">Pin Chart to Overview</button>
+            </div>
+
+            <div class="form-grid cols-4" style="gap:0.75rem;">
+              <div>
+                <label class="lbl" for="bi-source">Data Source</label>
+                <select id="bi-source" class="inp"></select>
+              </div>
+              <div>
+                <label class="lbl" for="bi-dimension">Group By (Dimension)</label>
+                <select id="bi-dimension" class="inp"></select>
+              </div>
+              <div>
+                <label class="lbl" for="bi-metric">Metric / Numeric Field</label>
+                <select id="bi-metric" class="inp"></select>
+              </div>
+              <div>
+                <label class="lbl" for="bi-agg">Aggregation</label>
+                <select id="bi-agg" class="inp">
+                  <option value="avg">Average (Mean)</option>
+                  <option value="sum">Total (Sum)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid cols-3" style="gap:0.75rem;">
+              <div>
+                <label class="lbl" for="bi-chart-type">Visualization Type</label>
+                <select id="bi-chart-type" class="inp">
+                  <option value="bar">Vertical Bar Chart</option>
+                  <option value="hbar">Horizontal Bar Chart</option>
+                  <option value="line">Trend Line Chart</option>
+                  <option value="doughnut">Doughnut Chart</option>
+                  <option value="pie">Pie Chart</option>
+                  <option value="polarArea">Polar Area Chart</option>
+                </select>
+              </div>
+              <div class="span-2">
+                <label class="lbl" for="bi-custom-title">Custom Widget Title (Optional)</label>
+                <input type="text" id="bi-custom-title" class="inp" placeholder="Leave blank to auto-generate title">
+              </div>
+            </div>
+
+            <div class="card-sub" style="padding:1rem;">
+              <div class="chart-box-tall">
+                <canvas id="chart-bi-workbench"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="an-pane-explorer" class="view-pane">
+          <div class="card">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <span class="card-title">Cross-Module Records Explorer</span>
+                <span id="exp-count" class="tag tag-accent">0 Records</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <input type="text" id="exp-search" class="inp" placeholder="Search ref, facility, organism, type..." style="width:14rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                <select id="exp-mod" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                  <option value="ALL">All Modules</option>
+                  <option value="IR">IR 3.0</option>
+                  <option value="RCA">RCA²</option>
+                  <option value="MDRO">MDRO 2.0</option>
+                  <option value="CUSTOM">Form Engine</option>
+                </select>
+                <select id="exp-outcome" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                  <option value="">All IR Outcomes</option>
+                  <option value="None">None</option>
+                  <option value="Mild">Mild</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Severe">Severe</option>
+                  <option value="Death">Death</option>
+                  <option value="Cannot be determined">Undetermined</option>
+                </select>
+                <button type="button" class="btn btn-sm" data-export-mode="explorer_csv">Export Filtered CSV</button>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Module</th>
+                    <th>Ref No.</th>
+                    <th>Date</th>
+                    <th>Facility &amp; State</th>
+                    <th>Details</th>
+                    <th>IR–RCA Link</th>
+                    <th>Stage</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="exp-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="an-pane-exports" class="view-pane">
+          <div class="form-grid cols-2" style="gap:1rem;">
+            <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.75rem;">
+              <div class="card-title" style="color:var(--crimson);">Patient Safety (IR 3.0 &amp; RCA²) Exports</div>
+              <p class="hint" style="margin:0;">All exports mask patient identifiers automatically and log the export event in the immutable audit ledger.</p>
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+                <button type="button" class="btn btn-sm" data-export-mode="ir_csv">IR 3.0 Summary (.csv)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="rca_csv">RCA² Summary (.csv)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="rca_actions_csv">RCA² Action Plans Long (.csv)</button>
+                <button type="button" class="btn btn-brass btn-sm" data-export-mode="psbatch">Consolidated Batch (.psbatch)</button>
+              </div>
+            </div>
+
+            <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.75rem;">
+              <div class="card-title" style="color:var(--accent);">MDRO 2.0, MyPSQ &amp; Executive Reports</div>
+              <p class="hint" style="margin:0;">Exports honor your active State, Facility, and Date Range filters above.</p>
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+                <button type="button" class="btn btn-ok btn-sm" data-export-mode="mdro_xlsx">MDRO Multi-Sheet Workbook (.xlsx)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="mypsq_csv">MyPSQ Survey Responses (.csv)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="explorer_csv">Filtered Explorer Table (.csv)</button>
+                <button type="button" class="btn btn-primary btn-sm" data-export-mode="pdf">A4 Executive Report (PDF)</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="modal-add-widget" class="modal-bg">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3 class="font-display" style="font-size:1.05rem;font-weight:800;">Add Analytics Widget to Overview</h3>
+      <button type="button" id="an-btn-close-wmodal" class="btn btn-xs">✕</button>
+    </div>
+    <div id="an-widget-catalog" style="max-height:62vh;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+import { requireAuth } from "./js/auth-guard.js";
+import { initAnalytics } from "./js/module-analytics.js";
+
+requireAuth({
+  minRank: 1,
+  pageKey: "analytics",
+  pageTitle: "Analytics & Executive Dashboard",
+  pageSubtitle: "Customizable Multi-Programme BI · Ministry of Health Malaysia",
+  onReady: async (profile) => {
+    await initAnalytics(profile);
+  }
+});
+</script>
+</body>
+</html>
