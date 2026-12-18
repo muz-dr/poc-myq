@@ -1,0 +1,388 @@
+export const TIER_RANK = {
+  PUBLIC: 0,
+  FACILITY_PIC: 1,
+  FACILITY_APPROVER: 2,
+  PKD: 3,
+  JKN: 4,
+  HQ: 5,
+  COMMITTEE: 6
+};
+
+export const TIER_LABEL = {
+  PUBLIC: "Public Portal",
+  FACILITY_PIC: "Facility PIC",
+  FACILITY_APPROVER: "Facility Approver",
+  PKD: "District Health Office (PKD)",
+  JKN: "State Health Dept (JKN)",
+  HQ: "MoH Headquarters (HQ)",
+  COMMITTEE: "National Committee",
+  FINAL: "Finalized"
+};
+
+export function esc(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function sanitizeText(val, maxLen = 4000) {
+  const s = String(val ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+  return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+export function uuid() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+export function slugify(val) {
+  return String(val ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80) || "item";
+}
+
+function bytesToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+const PII_SECRET = atob("bXlxLWNvcmUtbW9oLW15LXBpaS1rZXktdjI=");
+const PII_SALT = atob("TXlRQ29yZVBJSVNlbHQyMDI2");
+const LEGACY_KM = atob("cGF0aWVudC1zYWZldHktZmlyc3Q=");
+const LEGACY_SA_IR = atob("SVJQU1VNb2hNeQ==");
+const LEGACY_SA_RCA = atob("UkNBUFNVTW9oTXk=");
+
+const keyCache = new Map();
+
+async function deriveAesKey(secret, salt, usages = ["encrypt", "decrypt"]) {
+  const cacheId = `${secret}:${salt}:${usages.join(",")}`;
+  if (keyCache.has(cacheId)) return keyCache.get(cacheId);
+  const enc = new TextEncoder();
+  const raw = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" },
+    raw,
+    { name: "AES-GCM", length: 256 },
+    false,
+    usages
+  );
+  keyCache.set(cacheId, key);
+  return key;
+}
+
+export async function hashSha256(text, prefix = "") {
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(`${prefix}${text}`));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function hashRcaRowPassword(password) {
+  return hashSha256(password, "rca-rowlock:");
+}
+
+export async function encryptPII(plaintext) {
+  const clean = sanitizeText(plaintext, 500);
+  if (!clean) return null;
+  try {
+    const key = await deriveAesKey(PII_SECRET, PII_SALT);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(clean));
+    return {
+      __pii: 1,
+      iv: bytesToBase64(iv),
+      data: bytesToBase64(ct),
+      masked: maskPII(clean)
+    };
+  } catch {
+    return { __pii: 0, masked: maskPII(clean), fallback: clean };
+  }
+}
+
+export async function decryptPII(envelope) {
+  if (!envelope) return "";
+  if (typeof envelope === "string") return envelope;
+  if (envelope.__pii === 0 && envelope.fallback) return envelope.fallback;
+  if (envelope.__pii !== 1 || !envelope.iv || !envelope.data) return envelope.masked || "";
+  try {
+    const key = await deriveAesKey(PII_SECRET, PII_SALT);
+    const pt = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: base64ToBytes(envelope.iv) },
+      key,
+      base64ToBytes(envelope.data)
+    );
+    return new TextDecoder().decode(pt);
+  } catch {
+    return envelope.masked || "[Encrypted]";
+  }
+}
+
+export function maskPII(value, kind = "id") {
+  if (value && typeof value === "object") {
+    return value.masked || "••••••";
+  }
+  const s = String(value ?? "").trim();
+  if (!s) return "—";
+  if (kind === "name") {
+    return s
+      .split(/\s+/)
+      .map((part) => (part.length <= 2 ? part[0] + "•" : part[0] + "•".repeat(Math.min(part.length - 1, 4))))
+      .join(" ");
+  }
+  if (kind === "email" && s.includes("@")) {
+    const [u, d] = s.split("@");
+    return `${u.slice(0, 2)}••••@${d}`;
+  }
+  if (s.length <= 4) return "••••";
+  if (s.length <= 7) return `${s.slice(0, 2)}•••${s.slice(-1)}`;
+  return `${s.slice(0, 3)}••••${s.slice(-2)}`;
+}
+
+export function getMaskedField(value, kind = "id") {
+  if (value && typeof value === "object" && value.__pii !== undefined) {
+    return value.masked || "••••••";
+  }
+  return maskPII(value, kind);
+}
+
+export async function encryptPIIFields(dataObj, fieldDefs = []) {
+  const out = { ...dataObj };
+  for (const def of fieldDefs) {
+    const key = typeof def === "string" ? def : def.key;
+    const kind = typeof def === "string" ? "id" : (def.kind || "id");
+    const val = out[key];
+    if (typeof val === "string" && val.trim()) {
+      const enc = await encryptPII(val);
+      if (enc) {
+        enc.masked = maskPII(val, kind);
+        out[key] = enc;
+      }
+    }
+  }
+  return out;
+}
+
+export async function decryptPIIFields(dataObj, keys = []) {
+  const out = { ...dataObj };
+  for (const key of keys) {
+    if (out[key] && typeof out[key] === "object" && out[key].__pii !== undefined) {
+      out[key] = await decryptPII(out[key]);
+    }
+  }
+  return out;
+}
+
+export async function encryptLegacyFile(payloadObj, fileKind = "IR") {
+  const salt = fileKind === "RCA" ? LEGACY_SA_RCA : LEGACY_SA_IR;
+  const key = await deriveAesKey(LEGACY_KM, salt);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = JSON.stringify(payloadObj, null, 2);
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext));
+  return JSON.stringify({ v: 1, iv: bytesToBase64(iv), data: bytesToBase64(ct) });
+}
+
+export async function decryptLegacyFile(rawText, preferredKind = "IR") {
+  const parsed = typeof rawText === "string" ? JSON.parse(rawText) : rawText;
+  if (!parsed || !parsed.iv || !parsed.data || parsed.v !== 1) {
+    return parsed;
+  }
+  const salts = preferredKind === "RCA" ? [LEGACY_SA_RCA, LEGACY_SA_IR] : [LEGACY_SA_IR, LEGACY_SA_RCA];
+  for (const salt of salts) {
+    try {
+      const key = await deriveAesKey(LEGACY_KM, salt);
+      const pt = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: base64ToBytes(parsed.iv) },
+        key,
+        base64ToBytes(parsed.data)
+      );
+      return JSON.parse(new TextDecoder().decode(pt));
+    } catch {
+      continue;
+    }
+  }
+  throw new Error("Unable to decrypt file. Key mismatch or corrupted data.");
+}
+
+export function canViewUnmaskedPII(user) {
+  if (!user || user.status !== "ACTIVE") return false;
+  return user.role === "FACILITY_PIC" || user.role === "FACILITY_APPROVER" || user.role === "HQ";
+}
+
+export function canViewRecord(rec, user) {
+  if (!rec || !user || user.status !== "ACTIVE") return false;
+  if (user.role === "HQ" || user.role === "COMMITTEE") return true;
+  if (user.role === "JKN") return rec.state === user.state;
+  if (user.role === "PKD") {
+    if (rec.state !== user.state) return false;
+    if (!user.pkdId) return true;
+    return rec.pkdId === user.pkdId || rec.facilityId === user.facilityId || rec.facilityName === user.facilityName;
+  }
+  if (user.role === "FACILITY_APPROVER" || user.role === "FACILITY_PIC") {
+    return (user.facilityId && rec.facilityId === user.facilityId) || (user.facilityName && rec.facilityName === user.facilityName);
+  }
+  return false;
+}
+
+export function getCurrentStage(rec) {
+  if (!rec) return "FINAL";
+  if (rec.status === "FINAL") return "FINAL";
+  const stages = Array.isArray(rec.stages) ? rec.stages : [];
+  return stages[rec.stageIdx ?? 0] || "FINAL";
+}
+
+export function canActOnRecord(rec, user) {
+  if (!rec || !user || rec.status === "FINAL") return false;
+  if (!canViewRecord(rec, user)) return false;
+  return user.role === getCurrentStage(rec);
+}
+
+export function canManageUserTarget(actor, target) {
+  if (!actor || !target || actor.status !== "ACTIVE") return false;
+  if (actor.role === "HQ") return true;
+  const targetRank = TIER_RANK[target.role] ?? 0;
+  if (actor.role === "JKN") {
+    return target.state === actor.state && targetRank <= 4 && target.role !== "HQ" && target.role !== "COMMITTEE";
+  }
+  if (actor.role === "PKD") {
+    return target.state === actor.state && targetRank <= 2;
+  }
+  if (actor.role === "FACILITY_APPROVER") {
+    const sameFac = (actor.facilityId && target.facilityId === actor.facilityId) || (actor.facilityName && target.facilityName === actor.facilityName);
+    return sameFac && target.role === "FACILITY_PIC";
+  }
+  return false;
+}
+
+export function evaluateFormula(expression, values = {}) {
+  if (!expression || typeof expression !== "string") return null;
+  let resolved = expression;
+  resolved = resolved.replace(/\[([^\]]+)\]/g, (_, key) => {
+    const raw = values[key.trim()];
+    const num = Number(raw);
+    return Number.isFinite(num) ? String(num) : "0";
+  });
+
+  const tokens = [];
+  let i = 0;
+  while (i < resolved.length) {
+    const ch = resolved[i];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    if (/[0-9.]/.test(ch)) {
+      let numStr = "";
+      let dotCount = 0;
+      while (i < resolved.length && /[0-9.]/.test(resolved[i])) {
+        if (resolved[i] === ".") dotCount++;
+        if (dotCount > 1) return null;
+        numStr += resolved[i++];
+      }
+      const n = parseFloat(numStr);
+      if (!Number.isFinite(n)) return null;
+      tokens.push({ type: "NUM", val: n });
+      continue;
+    }
+    if ("+-*/()".includes(ch)) {
+      tokens.push({ type: "OP", val: ch });
+      i++;
+      continue;
+    }
+    return null;
+  }
+
+  let pos = 0;
+  const peek = () => tokens[pos] || null;
+  const consume = () => tokens[pos++];
+
+  function parseExpression() {
+    let left = parseTerm();
+    if (left === null) return null;
+    while (peek() && peek().type === "OP" && (peek().val === "+" || peek().val === "-")) {
+      const op = consume().val;
+      const right = parseTerm();
+      if (right === null) return null;
+      left = op === "+" ? left + right : left - right;
+    }
+    return left;
+  }
+
+  function parseTerm() {
+    let left = parseFactor();
+    if (left === null) return null;
+    while (peek() && peek().type === "OP" && (peek().val === "*" || peek().val === "/")) {
+      const op = consume().val;
+      const right = parseFactor();
+      if (right === null) return null;
+      if (op === "/") {
+        if (right === 0) return null;
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+    }
+    return left;
+  }
+
+  function parseFactor() {
+    const tok = peek();
+    if (!tok) return null;
+    if (tok.type === "OP" && (tok.val === "+" || tok.val === "-")) {
+      consume();
+      const val = parseFactor();
+      if (val === null) return null;
+      return tok.val === "-" ? -val : val;
+    }
+    if (tok.type === "OP" && tok.val === "(") {
+      consume();
+      const val = parseExpression();
+      if (val === null) return null;
+      const close = consume();
+      if (!close || close.type !== "OP" || close.val !== ")") return null;
+      return val;
+    }
+    if (tok.type === "NUM") {
+      consume();
+      return tok.val;
+    }
+    return null;
+  }
+
+  const result = parseExpression();
+  if (result === null || pos !== tokens.length || !Number.isFinite(result)) return null;
+  return result;
+}
+
+export function validateUploadFile(file, allowedExts = [".xlsx", ".xls", ".csv", ".ir", ".rca", ".psbatch", ".json"], maxMb = 10) {
+  if (!file) return { ok: false, error: "No file selected." };
+  const name = (file.name || "").toLowerCase();
+  const extOk = allowedExts.some((ext) => name.endsWith(ext.toLowerCase()));
+  if (!extOk) return { ok: false, error: `Unsupported file type. Allowed: ${allowedExts.join(", ")}` };
+  if (file.size > maxMb * 1024 * 1024) return { ok: false, error: `File exceeds maximum size of ${maxMb} MB.` };
+  return { ok: true };
+}
+
+export function generateMathChallenge() {
+  const a = Math.floor(Math.random() * 8) + 2;
+  const b = Math.floor(Math.random() * 8) + 1;
+  return { question: `${a} + ${b}`, answer: a + b };
+}
