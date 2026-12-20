@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Form Engine Studio — MyQ-Core | Ministry of Health Malaysia</title>
+<title>Surveillance CMS Studio — MyQ-Core | Ministry of Health Malaysia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -24,18 +24,17 @@
     <main id="page-body" class="page-body">
       <div class="page-head">
         <div>
-          <div class="page-eyebrow">Surveillance Architecture · No-Code Builder</div>
-          <h1 class="page-title">Form Engine Studio</h1>
-          <p class="page-desc">Design and publish clinical audits, registries, and public surveys with Matrix/Likert grids, repeating data tables, conditional logic, and automated KPI formulas.</p>
+          <div class="page-eyebrow">Multi-Programme Surveillance CMS</div>
+          <h1 class="page-title">Surveillance CMS Studio</h1>
+          <p class="page-desc">Design and version clinical instruments, organize built-in and custom surveillances seamlessly, customize per-programme clinical taxonomies, and manage automated priority flagging rules.</p>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
           <div class="seg-tabs">
-            <button type="button" class="seg-tab active" data-fe-tab="studio">Form Studio</button>
-            <button type="button" class="seg-tab" data-fe-tab="library">Published Library</button>
+            <button type="button" class="seg-tab active" data-fe-tab="studio">Form Builder</button>
+            <button type="button" class="seg-tab" data-fe-tab="catalog">Unified Catalog</button>
+            <button type="button" class="seg-tab" data-fe-tab="taxonomies">Clinical Taxonomies</button>
+            <button type="button" class="seg-tab" data-fe-tab="rules">Rule Engine</button>
           </div>
-          <button type="button" id="fe-btn-new" class="btn btn-sm">+ Blank Form</button>
-          <button type="button" id="fe-btn-preview" class="btn btn-brass btn-sm">Live Testbed</button>
-          <button type="button" id="fe-btn-publish" class="btn btn-primary btn-sm">Publish Instrument</button>
         </div>
       </div>
 
@@ -43,41 +42,55 @@
         <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.85rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-              <span class="card-title" style="color:var(--accent);">1. Instrument Identity &amp; Routing</span>
+              <span class="card-title" style="color:var(--accent);">1. Instrument Identity, Versioning &amp; Routing</span>
               <span id="fe-editing-tag" class="tag tag-neutral font-mono">New Unsaved Draft</span>
             </div>
             <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
-              <span class="hint" style="margin:0;font-weight:700;">Templates:</span>
-              <button type="button" class="btn btn-xs" data-fe-preset="ipc_audit">Ward IPC Audit (Matrix + Table)</button>
-              <button type="button" class="btn btn-xs" data-fe-preset="dental_audit">Dental Sterilization Audit</button>
-              <button type="button" class="btn btn-xs" data-fe-preset="hpia_kpi">HPIA Indicator Return</button>
+              <button type="button" id="fe-btn-new" class="btn btn-sm">+ Blank Form</button>
+              <button type="button" id="fe-btn-preview" class="btn btn-brass btn-sm">Live Testbed</button>
+              <button type="button" id="fe-btn-publish" class="btn btn-primary btn-sm">Publish to CMS</button>
             </div>
           </div>
 
-          <div class="form-grid cols-3">
+          <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+            <span class="hint" style="margin:0;font-weight:700;">Programme Starters:</span>
+            <button type="button" class="btn btn-xs" data-fe-preset="ipc_audit">Ward IPC Audit (Medical)</button>
+            <button type="button" class="btn btn-xs" data-fe-preset="dental_audit">Dental Sterilization Audit (Oral Health)</button>
+            <button type="button" class="btn btn-xs" data-fe-preset="public_health_audit">Cold-Chain &amp; Immunization Audit (Public Health)</button>
+          </div>
+
+          <div class="form-grid cols-4">
             <div class="span-2">
-              <label class="lbl req" for="fe-name">Instrument Name</label>
+              <label class="lbl req" for="fe-name">Surveillance / Instrument Name</label>
               <input type="text" id="fe-name" class="inp" placeholder="e.g. National Surgical Safety Checklist Compliance Audit">
             </div>
             <div>
-              <label class="lbl req" for="fe-program">Ministry Programme</label>
+              <label class="lbl req" for="fe-program">Owner Programme</label>
               <select id="fe-program" class="inp"></select>
+            </div>
+            <div>
+              <label class="lbl" for="fe-version">Schema Version</label>
+              <input type="text" id="fe-version" class="inp font-mono" value="1.0" placeholder="1.0">
             </div>
           </div>
 
-          <div class="form-grid cols-3" style="align-items:end;">
+          <div class="form-grid cols-4" style="align-items:end;">
             <div class="span-2">
-              <label class="lbl" for="fe-desc">Description &amp; Scope</label>
-              <input type="text" id="fe-desc" class="inp" placeholder="Brief instructions or reporting frequency shown to facility users...">
+              <label class="lbl" for="fe-desc">Description &amp; Reporting Scope</label>
+              <input type="text" id="fe-desc" class="inp" placeholder="Brief instructions or reporting cadence shown to facility users...">
+            </div>
+            <div>
+              <label class="lbl" for="fe-category">Sidebar Category Group</label>
+              <input type="text" id="fe-category" class="inp" value="Published Surveillances" placeholder="e.g. Infection Control, Public Health">
             </div>
             <div style="display:flex;flex-direction:column;gap:0.4rem;">
               <label class="check-opt">
                 <input type="checkbox" id="fe-public">
-                <span style="color:var(--emerald);font-weight:700;">Enable Public Portal / QR Access</span>
+                <span style="color:var(--emerald);font-weight:700;">Enable Public / QR Access</span>
               </label>
               <label class="check-opt">
                 <input type="checkbox" id="fe-active" checked>
-                <span>Active in Facility Workspace</span>
+                <span>Visible in Unified Sidebar</span>
               </label>
             </div>
           </div>
@@ -120,7 +133,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
             <div>
               <div class="card-title" style="color:var(--brass);">3. Automated KPI Formulas &amp; Benchmarks</div>
-              <div class="hint">Click any variable chip below to insert it into your formula expression. Evaluated safely without script execution.</div>
+              <div class="hint">Click any variable chip below to insert it into your arithmetic expression (evaluated safely without eval).</div>
             </div>
             <button type="button" id="fe-btn-add-formula" class="btn btn-sm">+ Add KPI Formula</button>
           </div>
@@ -129,26 +142,183 @@
         </div>
       </section>
 
-      <section id="fe-pane-library" class="view-pane">
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title" style="color:var(--accent);">Published Surveillance Instruments</span>
-            <span id="fe-lib-count" class="tag tag-accent">0 Published</span>
+      <section id="fe-pane-catalog" class="view-pane">
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.85rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:0.75rem;">
+            <div>
+              <div class="card-title" style="color:var(--accent);">Unified Surveillance Catalog (Built-In + Published Together)</div>
+              <div class="hint">Reorder modules, group by category, hide inapplicable pre-built systems for specific programmes (e.g. hide MDRO from Oral Health / Public Health), or clone published versions.</div>
+            </div>
+            <span id="cms-catalog-count" class="tag tag-accent">0 Modules</span>
           </div>
-          <div class="tbl-wrap">
-            <table class="tbl">
-              <thead>
-                <tr>
-                  <th>Instrument Name</th>
-                  <th>Programme &amp; Capabilities</th>
-                  <th>Approval Pipeline</th>
-                  <th>Status</th>
-                  <th>Last Updated</th>
-                  <th class="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="fe-lib-tbody"></tbody>
-            </table>
+          <div id="cms-catalog-list" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
+        </div>
+      </section>
+
+      <section id="fe-pane-taxonomies" class="view-pane">
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.9rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:0.75rem;">
+            <div>
+              <div class="card-title" style="color:var(--violet);">Per-Programme Clinical Taxonomies &amp; Extra Fields</div>
+              <div class="hint">Customize dropdowns, incident categories, RCA² London Protocol factors, MDRO dictionaries, and Woundcare materials separately for Medical, Public Health, Oral Health, and Pharmacy. Protected System keys stay locked for analytics safety.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" id="tax-btn-reset-preset" class="btn btn-sm">Load Programme Preset</button>
+              <button type="button" id="tax-btn-save" class="btn btn-primary btn-sm">Save Taxonomy</button>
+            </div>
+          </div>
+
+          <div class="form-grid cols-2" style="gap:0.75rem;">
+            <div>
+              <label class="lbl" for="tax-module">Target Clinical Module</label>
+              <select id="tax-module" class="inp">
+                <option value="IR">IR 3.0 — Incident Reporting</option>
+                <option value="RCA">RCA² — London Protocol Contributing Factors</option>
+                <option value="MDRO">MDRO 2.0 — Organisms, Specimens &amp; Departments</option>
+                <option value="WOUNDCARE">KKM Woundcare — Disciplines, Sites &amp; Materials</option>
+                <option value="KPI">MyMedical KPI — Disciplines &amp; Program Types</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl" for="tax-program">Programme Variant (Multi-Tenant)</label>
+              <select id="tax-program" class="inp"></select>
+            </div>
+          </div>
+
+          <div class="tax-layout">
+            <div class="card-sub" style="padding:0.75rem;display:flex;flex-direction:column;gap:0.4rem;">
+              <div class="lbl" style="margin:0 0 0.25rem;color:var(--accent);">Editable Dictionaries</div>
+              <div id="tax-list-nav" style="display:flex;flex-direction:column;gap:0.35rem;"></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:0.85rem;">
+              <div class="card-sub" style="padding:0.85rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+                  <strong id="tax-active-title" style="font-size:0.88rem;color:var(--accent);">Dictionary Items</strong>
+                  <div style="display:flex;gap:0.35rem;flex:1;max-width:24rem;">
+                    <input type="text" id="tax-new-item" class="inp" placeholder="Add new option / category..." style="padding:0.32rem 0.55rem;font-size:0.78rem;">
+                    <button type="button" id="tax-btn-add-item" class="btn btn-ok btn-sm">+ Add</button>
+                  </div>
+                </div>
+                <div id="tax-items-body" class="card" style="max-height:24rem;overflow-y:auto;"></div>
+              </div>
+
+              <div class="card-sub" style="padding:0.85rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.6rem;">
+                  <div>
+                    <strong style="font-size:0.84rem;color:var(--violet);">Programme-Specific Extra Form Fields</strong>
+                    <div class="hint" style="margin:0.1rem 0 0;">Attach custom fields directly onto IR 3.0, RCA², MDRO, or Woundcare for this programme without editing code.</div>
+                  </div>
+                  <button type="button" id="tax-btn-add-extra" class="btn btn-sm">+ Add Extra Field</button>
+                </div>
+                <div id="tax-extra-list" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="fe-pane-rules" class="view-pane">
+        <div style="display:flex;flex-direction:column;gap:0.9rem;">
+          <div class="card card-pad" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+            <div>
+              <div class="card-title" style="color:var(--crimson);">Automated Priority Flagging Rule Engine</div>
+              <div class="hint">Define AND/OR conditions across IR 3.0, MDRO 2.0, Woundcare, or Custom forms. Test match impact on live records before deploying.</div>
+            </div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" id="re-btn-reeval" class="btn btn-brass btn-sm">Re-Evaluate All Cases</button>
+              <button type="button" id="re-btn-new" class="btn btn-primary btn-sm">+ New Flag Rule</button>
+            </div>
+          </div>
+
+          <div class="form-grid cols-2" style="align-items:start;gap:1rem;">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Configured Alert Rules</span>
+                <span id="re-rules-count" class="tag tag-accent">0 Rules</span>
+              </div>
+              <div class="tbl-wrap">
+                <table class="tbl">
+                  <thead>
+                    <tr>
+                      <th style="width:3.8rem;">Prio</th>
+                      <th>Rule Name &amp; Logic</th>
+                      <th class="text-center" style="width:4rem;">Active</th>
+                      <th class="text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="re-rules-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.8rem;">
+              <div class="card-title" id="re-editor-title" style="color:var(--accent);">Create New Priority Flag Rule</div>
+
+              <div class="form-grid cols-2">
+                <div class="span-2">
+                  <label class="lbl req" for="re-name">Rule Name / Alert Badge Label</label>
+                  <input type="text" id="re-name" class="inp" placeholder="e.g. High-Alert CRE Bloodstream Infection">
+                </div>
+                <div>
+                  <label class="lbl" for="re-module">Target Module</label>
+                  <select id="re-module" class="inp">
+                    <option value="IR">IR 3.0</option>
+                    <option value="RCA">RCA²</option>
+                    <option value="MDRO">MDRO 2.0</option>
+                    <option value="WOUNDCARE">KKM Woundcare</option>
+                    <option value="CUSTOM">Published Custom Forms</option>
+                    <option value="ALL">All Modules</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="lbl" for="re-program">Programme Scope</label>
+                  <select id="re-program" class="inp"></select>
+                </div>
+              </div>
+
+              <div class="form-grid cols-2">
+                <div>
+                  <label class="lbl" for="re-priority">Priority Order (1 = Highest)</label>
+                  <input type="number" id="re-priority" class="inp font-mono" value="10" min="1" max="99">
+                </div>
+                <div>
+                  <label class="lbl" for="re-logic">Condition Match Operator</label>
+                  <select id="re-logic" class="inp">
+                    <option value="AND">Match ALL Conditions (AND)</option>
+                    <option value="OR">Match ANY Condition (OR)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="card-sub" style="padding:0.75rem;display:flex;flex-direction:column;gap:0.55rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="lbl" style="margin:0;color:var(--brass);">Trigger Conditions</span>
+                  <button type="button" id="re-btn-add-cond" class="btn btn-xs">+ Add Condition</button>
+                </div>
+                <div id="re-conds-wrap" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;">
+                <button type="button" id="re-btn-impact" class="btn btn-sm">Test Against Real Cases</button>
+                <button type="button" id="re-btn-save" class="btn btn-primary btn-sm">Save &amp; Deploy Rule</button>
+              </div>
+
+              <div id="re-impact-box" class="card-sub hidden" style="padding:0.75rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.5rem;flex-wrap:wrap;">
+                  <span class="lbl" style="margin:0;color:var(--accent);">Live Database Impact Preview</span>
+                  <span id="re-impact-summary" class="tag tag-brass"></span>
+                </div>
+                <div class="tbl-wrap" style="max-height:14rem;">
+                  <table class="tbl">
+                    <thead>
+                      <tr><th>Ref No.</th><th>Module</th><th>Facility</th><th>Date</th><th>Status</th></tr>
+                    </thead>
+                    <tbody id="re-impact-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -173,17 +343,60 @@
   </div>
 </div>
 
-<div id="modal-fe-delete" class="modal-bg">
-  <div class="modal-box" style="max-width:26rem;">
+<div id="modal-cms-mod" class="modal-bg">
+  <div class="modal-box">
     <div class="modal-head">
-      <h3 class="font-display" style="font-size:1rem;font-weight:800;color:var(--crimson);">Delete Surveillance Instrument</h3>
-      <button type="button" id="fe-btn-close-del" class="btn btn-xs">✕</button>
+      <h3 class="font-display" style="font-size:1.05rem;font-weight:800;">Configure Surveillance Module</h3>
+      <button type="button" id="cm-btn-close" class="btn btn-xs">✕</button>
     </div>
-    <p class="page-desc" style="margin-bottom:0.5rem;">Are you sure you want to delete <strong id="fe-del-name"></strong>? Existing submitted records remain preserved in the database, but this instrument will no longer appear for new entries.</p>
-    <div class="modal-foot">
-      <button type="button" id="fe-btn-cancel-del" class="btn btn-sm">Cancel</button>
-      <button type="button" id="fe-btn-confirm-del" class="btn btn-danger btn-sm">Delete Instrument</button>
-    </div>
+    <form id="form-cms-mod" style="display:flex;flex-direction:column;gap:0.75rem;">
+      <div class="form-grid cols-2">
+        <div>
+          <label class="lbl req" for="cm-name">Full Module Name</label>
+          <input type="text" id="cm-name" class="inp" required>
+        </div>
+        <div>
+          <label class="lbl req" for="cm-short">Sidebar Short Label</label>
+          <input type="text" id="cm-short" class="inp" required>
+        </div>
+      </div>
+      <div>
+        <label class="lbl" for="cm-sub">Subtitle / Description</label>
+        <input type="text" id="cm-sub" class="inp">
+      </div>
+      <div class="form-grid cols-3">
+        <div>
+          <label class="lbl req" for="cm-cat">Sidebar Category</label>
+          <input type="text" id="cm-cat" class="inp" required>
+        </div>
+        <div>
+          <label class="lbl" for="cm-color">Accent Color</label>
+          <select id="cm-color" class="inp">
+            <option value="accent">Teal (Accent)</option>
+            <option value="crimson">Crimson</option>
+            <option value="brass">Brass</option>
+            <option value="emerald">Emerald</option>
+            <option value="violet">Violet</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl" for="cm-order">Display Order</label>
+          <input type="number" id="cm-order" class="inp font-mono" value="50">
+        </div>
+      </div>
+      <div>
+        <label class="lbl">Applicable Programmes (Multi-Tenant Visibility)</label>
+        <div id="cm-progs-wrap" class="check-grid" style="margin-top:0.25rem;"></div>
+      </div>
+      <label class="check-opt">
+        <input type="checkbox" id="cm-active" checked>
+        <span>Module Active &amp; Visible in Workspace Sidebar</span>
+      </label>
+      <div class="modal-foot">
+        <button type="button" id="cm-btn-cancel" class="btn btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Module Configuration</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -196,8 +409,8 @@ import { initFormEngine } from "./js/module-form-engine.js";
 requireAuth({
   minRank: 4,
   pageKey: "form-engine",
-  pageTitle: "Form Engine Studio",
-  pageSubtitle: "No-Code Surveillance Builder · Matrix, Repeating Tables & KPI Formulas",
+  pageTitle: "Surveillance CMS Studio",
+  pageSubtitle: "Unified Catalog, Form Builder, Per-Programme Taxonomies & Rule Engine",
   onReady: async (profile) => {
     await initFormEngine(profile);
   }
