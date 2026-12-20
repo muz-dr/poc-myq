@@ -24,7 +24,7 @@
     <main id="page-body" class="page-body">
       <div id="ws-loading" class="empty-state" style="padding:4rem 1rem;">
         <div class="spinner"></div>
-        <div style="margin-top:0.75rem;font-weight:600;">Loading authorized surveillance workspace...</div>
+        <div style="margin-top:0.75rem;font-weight:600;">Loading authorized multi-programme surveillance workspace...</div>
       </div>
 
       <section id="view-workflow" class="view-pane">
@@ -32,19 +32,14 @@
           <div>
             <div class="page-eyebrow">Skip-Level Verification &amp; Operations</div>
             <h1 class="page-title">Approval Queue &amp; Case Inbox</h1>
-            <p class="page-desc" id="wf-scope-subtitle">Records are strictly filtered by server-side Row-Level Security (RLS) for your authorized tier.</p>
+            <p class="page-desc" id="wf-scope-subtitle">Records are strictly filtered by server-side Row-Level Security (RLS) and Programme Scope. Priority flagged cases sort to the top automatically.</p>
           </div>
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-            <button type="button" class="btn btn-danger btn-sm" data-quick-view="ir">+ Report IR 3.0</button>
-            <button type="button" class="btn btn-brass btn-sm" data-quick-view="rca">+ New RCA²</button>
-            <button type="button" class="btn btn-primary btn-sm" data-quick-view="mdro">+ Log MDRO</button>
-            <a href="./analytics.html" class="btn btn-sm">Analytics Dashboard →</a>
-          </div>
+          <div id="wf-quick-launch" style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;"></div>
         </div>
 
-        <div id="wf-kpi-grid" class="kpi-grid" style="margin-bottom:1.15rem;"></div>
+        <div id="wf-kpi-grid" class="kpi-grid" style="margin-bottom:1.1rem;"></div>
 
-        <div class="card card-pad" style="margin-bottom:1rem;">
+        <div class="card card-pad" style="margin-bottom:0.95rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
             <div class="wf-track">
               <span class="tag tag-neutral">1. Facility PIC</span>
@@ -57,33 +52,38 @@
               <span class="wf-arrow">→</span>
               <span class="tag tag-accent">5. MoH HQ</span>
               <span class="wf-arrow">→</span>
-              <span class="tag tag-emerald">6. National Committee</span>
+              <span class="tag tag-emerald">6. Committee</span>
             </div>
-            <span class="hint" style="margin:0;">Routing adapts automatically per facility tier and workflow rules.</span>
+            <span class="hint" style="margin:0;">Direct-to-HQ facilities (HKL, IKN, PDN) skip JKN automatically.</span>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-header">
-            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-              <span class="card-title">Surveillance Records Queue</span>
+          <div class="card-header" style="flex-direction:column;align-items:stretch;gap:0.75rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;">
+              <div class="seg-tabs" id="wf-queue-tabs">
+                <button type="button" class="seg-tab active" data-wf-tab="all">All Scoped</button>
+                <button type="button" class="seg-tab" data-wf-tab="pending">Pending My Action</button>
+                <button type="button" class="seg-tab" data-wf-tab="backlog">Upstream Backlog</button>
+                <button type="button" class="seg-tab" data-wf-tab="drafts">Drafts &amp; Returned</button>
+                <button type="button" class="seg-tab" data-wf-tab="final">Finalized</button>
+              </div>
               <span id="wf-total-pill" class="tag tag-accent">0 Records</span>
             </div>
+
             <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-              <input type="text" id="wf-search" class="inp" placeholder="Search ref, facility, summary..." style="width:13.5rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
+              <input type="text" id="wf-search" class="inp" placeholder="Search ref, facility, clinical summary..." style="flex:1;min-width:13rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
               <select id="wf-filter-mod" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
                 <option value="ALL">All Modules</option>
                 <option value="IR">IR 3.0</option>
                 <option value="RCA">RCA²</option>
                 <option value="MDRO">MDRO 2.0</option>
-                <option value="CUSTOM">Custom Instruments</option>
+                <option value="WOUNDCARE">Woundcare</option>
+                <option value="CUSTOM">Published Surveillances</option>
               </select>
-              <select id="wf-filter-status" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
-                <option value="ALL">All Statuses</option>
-                <option value="ACTION">My Pending Actions</option>
-                <option value="ACTIVE">In Progress</option>
-                <option value="REJECTED">Returned for Revision</option>
-                <option value="FINAL">Finalized</option>
+              <select id="wf-filter-flag" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                <option value="ALL">All Priorities</option>
+                <option value="FLAGGED">Priority Flagged Only</option>
               </select>
             </div>
           </div>
@@ -91,11 +91,13 @@
             <table class="tbl">
               <thead>
                 <tr>
+                  <th style="width:2.2rem;" class="text-center"><input type="checkbox" id="wf-chk-all" title="Select actionable records on screen"></th>
                   <th>Module</th>
-                  <th>Reference / UUID</th>
+                  <th>Reference</th>
                   <th>Facility &amp; State</th>
                   <th>Clinical Summary</th>
-                  <th>Current Stage &amp; SLA</th>
+                  <th>Queue Age</th>
+                  <th>Stage &amp; SLA</th>
                   <th class="text-right">Actions</th>
                 </tr>
               </thead>
@@ -103,29 +105,44 @@
             </table>
           </div>
         </div>
+
+        <div id="wf-batch-bar" class="batch-bar hidden">
+          <div style="font-size:0.82rem;font-weight:700;"><span id="wf-batch-cnt">0</span> actionable record(s) selected</div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button type="button" id="wf-batch-clear" class="btn btn-sm">Clear</button>
+            <button type="button" id="wf-batch-approve" class="btn btn-ok btn-sm">Batch Approve &amp; Advance</button>
+          </div>
+        </div>
       </section>
 
       <section id="view-ir" class="view-pane"></section>
       <section id="view-rca" class="view-pane"></section>
       <section id="view-mdro" class="view-pane"></section>
+      <section id="view-kpi" class="view-pane"></section>
+      <section id="view-woundcare" class="view-pane"></section>
 
       <section id="view-custom" class="view-pane">
         <div class="page-head">
           <div>
-            <div class="page-eyebrow" id="cs-program-eyebrow">Custom Surveillance Instrument</div>
+            <div class="page-eyebrow" id="cs-program-eyebrow">Published Surveillance Instrument</div>
             <h1 class="page-title" id="cs-title">Surveillance Form</h1>
             <p class="page-desc" id="cs-desc"></p>
             <div id="cs-wf-track" class="wf-track" style="margin-top:0.55rem;"></div>
           </div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-            <button type="button" id="cs-btn-dl-tpl" class="btn btn-sm">Download .xlsx Template</button>
-            <label class="btn btn-ok btn-sm" style="cursor:pointer;">
+            <span id="cs-edit-tag" class="tag tag-accent">New Entry</span>
+            <button type="button" id="cs-btn-save-device" class="btn btn-sm">Save on Device</button>
+            <button type="button" id="cs-btn-save-draft" class="btn btn-ok btn-sm">Save Cloud Draft</button>
+            <button type="button" id="cs-btn-dl-tpl" class="btn btn-sm">Template .xlsx</button>
+            <label class="btn btn-sm" style="cursor:pointer;">
               Import .xlsx
               <input type="file" id="cs-import-xlsx" accept=".xlsx,.xls,.csv" class="hidden">
             </label>
-            <a id="cs-public-link" href="./public-form.html" target="_blank" rel="noopener" class="btn btn-brass btn-sm hidden">Open Public Link ↗</a>
+            <a id="cs-public-link" href="./public-form.html" target="_blank" rel="noopener" class="btn btn-brass btn-sm hidden">Public Link ↗</a>
           </div>
         </div>
+
+        <div id="cs-rej-banner" class="alert danger hidden" style="margin-bottom:0.85rem;"></div>
 
         <form id="cs-entry-form" class="card card-pad" style="display:flex;flex-direction:column;gap:0.9rem;margin-bottom:1.15rem;">
           <div class="form-grid cols-3">
@@ -147,14 +164,14 @@
           <div id="cs-formulas-box" class="hidden" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
 
           <div style="display:flex;justify-content:flex-end;gap:0.5rem;padding-top:0.75rem;border-top:1px solid var(--border);">
-            <button type="button" id="cs-btn-reset" class="btn btn-sm">Reset Form</button>
-            <button type="submit" id="cs-btn-submit" class="btn btn-primary">Submit to Approval Workflow</button>
+            <button type="button" id="cs-btn-reset" class="btn btn-sm">New / Reset</button>
+            <button type="submit" id="cs-btn-submit" class="btn btn-primary">Finalize &amp; Submit to Approval Queue</button>
           </div>
         </form>
 
         <div class="card">
           <div class="card-header">
-            <span class="card-title">Submitted Records (Role-Scoped)</span>
+            <span class="card-title">Submitted &amp; Draft Records (Role-Scoped)</span>
             <span id="cs-rec-count" class="tag tag-accent">0 Records</span>
           </div>
           <div class="tbl-wrap">
@@ -169,19 +186,22 @@
   </div>
 </div>
 
-<div id="modal-wf-review" class="modal-bg">
-  <div class="modal-box wide">
-    <div class="modal-head">
+<div id="drawer-wf-review" class="drawer-bg">
+  <div class="drawer-panel">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;padding-bottom:0.85rem;margin-bottom:1rem;border-bottom:1px solid var(--border);">
       <div>
         <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
           <span id="wfm-mod-tag" class="tag tag-accent">MODULE</span>
           <span id="wfm-ref" class="font-mono" style="font-weight:800;font-size:0.9rem;"></span>
           <span id="wfm-stage-tag" class="tag tag-brass">STAGE</span>
         </div>
-        <div id="wfm-sub" class="hint" style="margin-top:0.2rem;"></div>
+        <div id="wfm-sub" class="hint" style="margin-top:0.25rem;"></div>
       </div>
-      <button type="button" class="btn btn-xs" id="wfm-btn-close">✕</button>
+      <button type="button" class="btn btn-xs" id="wfm-btn-close">Close ✕</button>
     </div>
+
+    <div id="wfm-flag-banner" class="alert warn hidden" style="margin-bottom:0.8rem;"></div>
+    <div id="wfm-rej-banner" class="alert danger hidden" style="margin-bottom:0.8rem;"></div>
 
     <div style="display:flex;flex-direction:column;gap:0.85rem;">
       <div class="card-sub" style="padding:0.75rem;">
@@ -189,28 +209,28 @@
         <div id="wfm-pipeline" class="wf-track"></div>
       </div>
 
-      <div id="wfm-details" class="card-sub" style="padding:0.85rem;max-height:15rem;overflow-y:auto;font-size:0.8rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0.55rem;"></div>
+      <div id="wfm-details" class="card-sub" style="padding:0.85rem;font-size:0.8rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0.55rem;"></div>
 
-      <div class="card-sub" style="padding:0.8rem;max-height:10rem;overflow-y:auto;">
-        <div class="lbl" style="margin-bottom:0.4rem;color:var(--emerald);">Immutable Audit Trail</div>
-        <div id="wfm-audit" style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.75rem;"></div>
-      </div>
-
-      <div id="wfm-action-panel" class="hidden">
-        <label class="lbl" for="wfm-remarks">Review Remarks (Mandatory if returning for revision)</label>
-        <textarea id="wfm-remarks" class="inp" rows="2" placeholder="Enter approval notes or required corrections..."></textarea>
-      </div>
-    </div>
-
-    <div class="modal-foot" style="justify-content:space-between;">
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
         <button type="button" id="wfm-btn-reveal-pii" class="btn btn-brass btn-sm hidden">Reveal Protected PII</button>
-        <button type="button" id="wfm-btn-open-module" class="btn btn-sm">Open Full Record</button>
+        <button type="button" id="wfm-btn-open-module" class="btn btn-sm">Open Full Form</button>
+        <button type="button" id="wfm-btn-unlock" class="btn btn-brass btn-sm hidden">Unlock for Amendment</button>
         <button type="button" id="wfm-btn-print" class="btn btn-sm">Print PDF</button>
       </div>
-      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-        <button type="button" id="wfm-btn-reject" class="btn btn-danger btn-sm hidden">Return for Revision</button>
-        <button type="button" id="wfm-btn-approve" class="btn btn-ok btn-sm hidden">Approve &amp; Advance</button>
+
+      <div id="wfm-action-panel" class="card card-pad hidden" style="border-left:4px solid var(--emerald);">
+        <div class="card-title" style="color:var(--emerald);margin-bottom:0.5rem;">Verification Decision</div>
+        <label class="lbl" for="wfm-remarks">Review Remarks (Mandatory if returning for revision)</label>
+        <textarea id="wfm-remarks" class="inp" rows="2" placeholder="Enter verification notes or exact corrections required..."></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:0.45rem;margin-top:0.65rem;">
+          <button type="button" id="wfm-btn-reject" class="btn btn-danger btn-sm">Return for Revision</button>
+          <button type="button" id="wfm-btn-approve" class="btn btn-ok btn-sm">Approve &amp; Advance</button>
+        </div>
+      </div>
+
+      <div class="card-sub" style="padding:0.8rem;">
+        <div class="lbl" style="margin-bottom:0.4rem;color:var(--emerald);">Immutable Audit Trail</div>
+        <div id="wfm-audit" style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.75rem;"></div>
       </div>
     </div>
   </div>
@@ -224,22 +244,36 @@ import {
   listRecords,
   subscribeRecords,
   listFormDefinitions,
+  listSurveillanceCatalog,
+  filterCatalogForUser,
   createRecord,
+  updateRecord,
   advanceWorkflow,
+  batchAdvanceWorkflow,
+  unlockRecord,
   resolveStagesForFacility,
   logPiiReveal,
   listWorkflows
 } from "./api/db.js";
 import {
+  isOnline,
+  saveDeviceDraft,
+  getDeviceDraft,
+  deleteDeviceDraft,
+  queueOfflineAction
+} from "./api/offline.js";
+import {
   esc,
   sanitizeText,
   encryptPIIFields,
   decryptPIIFields,
-  getMaskedField,
   canViewUnmaskedPII,
   canActOnRecord,
+  canEditRecord,
   getCurrentStage,
+  isSuperAdmin,
   TIER_LABEL,
+  LIFECYCLE_LABEL,
   evaluateFormula
 } from "./api/security.js";
 import {
@@ -251,26 +285,34 @@ import {
   requireAuth,
   setTopbarTitle,
   updateNavBadges,
-  renderSidebarCustomForms,
+  renderUnifiedSidebarCatalog,
   toggleSidebar,
   showToast,
-  openModal,
-  closeModal,
+  showConfirm,
+  openDrawer,
+  closeDrawer,
   createSignaturePad,
   printHtmlSheet,
   buildOfficialPrintHeader,
-  formatDateTime
+  formatDateTime,
+  getActiveProgramFilter,
+  refreshActionAlerts,
+  refreshOfflineBar,
+  recallContext,
+  rememberContext
 } from "./js/auth-guard.js";
 import {
   initIrModule,
   renderIrList,
   openIrDetail,
+  resumeIrDeviceDraft,
   printIrRecord
 } from "./js/module-ir.js";
 import {
   initRcaModule,
   renderRcaList,
   openRcaDetail,
+  resumeRcaDeviceDraft,
   startRcaFromIr,
   printRcaRecord
 } from "./js/module-rca.js";
@@ -278,33 +320,58 @@ import {
   initMdroModule,
   renderMdroAll,
   openMdroDossier,
+  resumeMdroDeviceDraft,
   printMdroRecord
 } from "./js/module-mdro.js";
+import {
+  initKpiModule,
+  renderKpiAll
+} from "./js/module-kpi.js";
+import {
+  initWoundcareModule,
+  renderWoundcareList,
+  openWoundcareDetail,
+  resumeWoundcareDeviceDraft,
+  printWoundcareRecord
+} from "./js/module-woundcare.js";
 
 const ws = {
   user: null,
   facilities: [],
+  catalog: [],
   records: [],
   forms: [],
   activeView: "workflow",
+  wfTab: "all",
   activeCustomForm: null,
+  editingCustomRecord: null,
+  activeCustomDraftId: null,
   activeWfRecordId: null,
   wfmPiiRevealed: false,
   wfmUnmasked: {},
   customSigPads: {},
+  selectedWfIds: new Set(),
   unsubscribe: null
 };
 
 const VIEW_META = {
   workflow: ["Approval Queue & Case Inbox", "Skip-level verification across Facility, PKD, JKN, HQ & Committee"],
-  ir: ["Incident Reporting (IR 3.0)", "Patient safety incident capture, digital sign-off & mandatory RCA² trigger"],
+  ir: ["Incident Reporting (IR 3.0)", "Programme-tailored patient safety incident capture & RCA² linkage"],
   rca: ["Root Cause Analysis (RCA²)", "London Protocol Fishbone, 5 Rules of Causation & Action Plan tracker"],
-  mdro: ["MDRO 2.0 Surveillance", "Active inpatient laboratory surveillance, Appendix 2 HCAI & Bacteraemia"],
-  custom: ["Custom Surveillance Instrument", "Form Engine published instrument"]
+  mdro: ["MDRO 2.0 Surveillance", "Active laboratory surveillance, Rapid Grid, Cluster Spikes & HA-BSI"],
+  kpi: ["MyMedical KPI (HPIA & CliSQi)", "Inline KPI entry, SIQ locking, Comparative Report Card & PVF printout"],
+  woundcare: ["KKM Woundcare Registry", "Longitudinal wound episodes, follow-ups, Rapid Grid & PER reports"],
+  custom: ["Published Surveillance Instrument", "CMS Form Engine instrument"]
 };
 
 function getEl(id) {
   return document.getElementById(id);
+}
+
+function getScopedRecords() {
+  const activeProg = getActiveProgramFilter();
+  if (!activeProg || activeProg === "ALL") return ws.records;
+  return ws.records.filter((r) => !r.program || r.program === "ALL" || r.program === activeProg);
 }
 
 function getScopedFacilities() {
@@ -318,13 +385,45 @@ function getScopedFacilities() {
   return own.length ? own : ws.facilities;
 }
 
+function renderQuickLaunchButtons() {
+  const wrap = getEl("wf-quick-launch");
+  if (!wrap) return;
+  const visible = filterCatalogForUser(ws.catalog, ws.user, getActiveProgramFilter());
+  const builtIns = visible.filter((m) => m.kind === "BUILTIN");
+  const btnStyle = {
+    IR: "btn-danger",
+    RCA: "btn-brass",
+    MDRO: "btn-primary",
+    KPI: "btn-ok",
+    WOUNDCARE: "btn-primary"
+  };
+
+  wrap.innerHTML = builtIns.map((m) => {
+    const view = String(m.moduleKey || "").toLowerCase();
+    return `<button type="button" class="btn ${btnStyle[m.moduleKey] || ""} btn-sm" data-quick-view="${esc(view)}">+ ${esc(m.shortName || m.name)}</button>`;
+  }).join("") + `<a href="./analytics.html" class="btn btn-sm">Analytics &amp; Map →</a>`;
+
+  wrap.querySelectorAll("[data-quick-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.quickView));
+  });
+}
+
 function getSlaBadge(rec) {
-  if (rec.status === "FINAL") return `<span class="tag tag-emerald">Completed</span>`;
+  if (rec.status === "FINAL") return `<span class="tag tag-emerald">Finalized</span>`;
+  if (rec.status === "DRAFT") return `<span class="tag tag-violet">Draft</span>`;
   if (!rec.slaDueAt) return "";
   const daysLeft = Math.ceil((new Date(rec.slaDueAt).getTime() - Date.now()) / 86400000);
   if (daysLeft < 0) return `<span class="tag tag-crimson">Overdue ${Math.abs(daysLeft)}d</span>`;
-  if (daysLeft <= 2) return `<span class="tag tag-brass">Due in ${daysLeft}d</span>`;
+  if (daysLeft <= 2) return `<span class="tag tag-brass">Due ${daysLeft}d</span>`;
   return `<span class="tag tag-neutral">${daysLeft}d left</span>`;
+}
+
+function getQueueAgeHtml(rec) {
+  const refTs = rec.updatedAt || rec.createdAt;
+  if (!refTs) return "—";
+  const days = Math.max(0, Math.floor((Date.now() - new Date(refTs).getTime()) / 86400000));
+  const color = rec.status === "ACTIVE" && days >= 7 ? "var(--crimson)" : rec.status === "ACTIVE" && days >= 3 ? "var(--brass)" : "var(--muted)";
+  return `<div style="font-size:0.74rem;font-weight:700;color:${color};">${days === 0 ? "Today" : `${days}d ago`}</div><div class="font-mono" style="font-size:0.66rem;color:var(--dim);">${esc(String(refTs).slice(0, 10))}</div>`;
 }
 
 function summarizeRecord(r) {
@@ -334,44 +433,76 @@ function summarizeRecord(r) {
   }
   if (r.module === "RCA") {
     const apCount = Array.isArray(d.actionPlan) ? d.actionPlan.length : 0;
-    return `${d.incidentType || "RCA² Investigation"} · Linked IR: ${d.irRefNo || r.linkedRef || "—"} (${apCount} actions)`;
+    return `${d.incidentType || "RCA²"} · IR: ${d.irRefNo || r.linkedRef || "—"} (${apCount} actions)`;
   }
   if (r.module === "MDRO") {
     return `${d.organism || "MDRO"} · ${d.isolateStatus || ""} (${d.infectionType || "NA"}) · ${d.hcai || ""}`;
+  }
+  if (r.module === "WOUNDCARE") {
+    return `${d.visitStatus || "Visit"} · ${d.woundType || "Wound"} · Outcome: ${d.outcome || "Active"}`;
   }
   const fVals = d.__formulas ? Object.entries(d.__formulas).map(([k, v]) => `${k}: ${v}`).join(" · ") : "";
   return `${r.customFormName || r.program}${fVals ? ` · ${fVals}` : ""}`;
 }
 
+function updateWfBatchBar() {
+  const cnt = ws.selectedWfIds.size;
+  getEl("wf-batch-cnt").textContent = String(cnt);
+  getEl("wf-batch-bar").classList.toggle("hidden", cnt === 0);
+}
+
 function renderWorkflowView() {
-  const recs = ws.records;
+  const recs = getScopedRecords();
   const actionable = recs.filter((r) => canActOnRecord(r, ws.user));
-  const overdue = recs.filter((r) => r.status !== "FINAL" && r.slaDueAt && new Date(r.slaDueAt).getTime() < Date.now());
-  const irSevere = recs.filter((r) => r.module === "IR" && (r.data?.outcome === "Severe" || r.data?.outcome === "Death"));
-  const mdroHaBsi = recs.filter((r) => r.module === "MDRO" && (r.data?.hcai || "").startsWith("HA") && r.data?.infectionType === "BSI" && r.data?.isolateStatus === "Infection");
+  const flagged = recs.filter((r) => r.isFlagged);
+  const draftsAndRet = recs.filter((r) => ["DRAFT", "REJECTED", "UNLOCKED"].includes(r.status));
+  const overdue = recs.filter((r) => r.status === "ACTIVE" && r.slaDueAt && new Date(r.slaDueAt).getTime() < Date.now());
 
   updateNavBadges({ workflowCount: actionable.length });
+  renderQuickLaunchButtons();
 
-  getEl("wf-kpi-grid").innerHTML = [
-    ["Pending Your Action", actionable.length, `Role: ${TIER_LABEL[ws.user.role] || ws.user.role}`, "brass"],
-    ["Total Scoped Records", recs.length, `IR: ${recs.filter((r) => r.module === "IR").length} · RCA²: ${recs.filter((r) => r.module === "RCA").length} · MDRO: ${recs.filter((r) => r.module === "MDRO").length}`, ""],
-    ["High-Risk Clinical Alerts", irSevere.length + mdroHaBsi.length, `${irSevere.length} Severe/Death IR · ${mdroHaBsi.length} HA-BSI`, "crimson"],
-    ["SLA Breaches", overdue.length, `${recs.filter((r) => r.status === "FINAL").length} records finalized`, overdue.length ? "crimson" : "emerald"]
-  ].map(([lbl, val, sub, cls]) => `
-    <div class="kpi-card ${cls}">
+  const kpiGrid = getEl("wf-kpi-grid");
+  kpiGrid.innerHTML = [
+    ["pending", "Pending My Action", actionable.length, `Role: ${TIER_LABEL[ws.user.role] || ws.user.role}`, "brass"],
+    ["flagged", "Priority Flagged Alerts", flagged.length, "Active Rule Engine triggers", flagged.length ? "crimson" : ""],
+    ["drafts", "Drafts & Returned", draftsAndRet.length, "Editable progressive cases", "violet"],
+    ["final", "Finalized / SLA", recs.filter((r) => r.status === "FINAL").length, `${overdue.length} SLA overdue`, overdue.length ? "crimson" : "emerald"]
+  ].map(([key, lbl, val, sub, cls]) => `
+    <div class="kpi-card clickable ${cls}" data-wf-kpi="${key}">
       <div class="kpi-label">${esc(lbl)}</div>
       <div class="kpi-val">${val}</div>
       <div class="kpi-sub">${esc(sub)}</div>
     </div>`).join("");
 
+  kpiGrid.querySelectorAll("[data-wf-kpi]").forEach((card) => {
+    card.addEventListener("click", () => {
+      const k = card.dataset.wfKpi;
+      if (k === "flagged") {
+        getEl("wf-filter-flag").value = getEl("wf-filter-flag").value === "FLAGGED" ? "ALL" : "FLAGGED";
+      } else {
+        setWfQueueTab(k);
+      }
+      renderWorkflowView();
+    });
+  });
+
   const q = (getEl("wf-search").value || "").toLowerCase();
   const fMod = getEl("wf-filter-mod").value;
-  const fSt = getEl("wf-filter-status").value;
+  const fFlag = getEl("wf-filter-flag").value;
 
   let filtered = [...recs];
+  if (ws.wfTab === "pending") {
+    filtered = filtered.filter((r) => canActOnRecord(r, ws.user));
+  } else if (ws.wfTab === "backlog") {
+    filtered = filtered.filter((r) => r.status === "ACTIVE" && !canActOnRecord(r, ws.user));
+  } else if (ws.wfTab === "drafts") {
+    filtered = filtered.filter((r) => ["DRAFT", "REJECTED", "UNLOCKED"].includes(r.status));
+  } else if (ws.wfTab === "final") {
+    filtered = filtered.filter((r) => r.status === "FINAL");
+  }
+
   if (fMod !== "ALL") filtered = filtered.filter((r) => r.module === fMod);
-  if (fSt === "ACTION") filtered = filtered.filter((r) => canActOnRecord(r, ws.user));
-  else if (fSt !== "ALL") filtered = filtered.filter((r) => r.status === fSt);
+  if (fFlag === "FLAGGED") filtered = filtered.filter((r) => r.isFlagged);
   if (q) {
     filtered = filtered.filter((r) => {
       const hay = `${r.ref} ${r.id} ${r.facilityName} ${r.state} ${r.module} ${summarizeRecord(r)}`.toLowerCase();
@@ -379,48 +510,77 @@ function renderWorkflowView() {
     });
   }
 
+  filtered.sort((a, b) => {
+    const fa = a.isFlagged ? 1 : 0;
+    const fb = b.isFlagged ? 1 : 0;
+    if (fb !== fa) return fb - fa;
+    return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""));
+  });
+
   getEl("wf-total-pill").textContent = `${filtered.length} Record${filtered.length !== 1 ? "s" : ""}`;
 
   const tbody = getEl("wf-tbody");
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No records match the current queue filter.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No records match the active queue view and filters.</td></tr>`;
     return;
   }
+
+  const modColorMap = {
+    IR: "tag-crimson",
+    RCA: "tag-brass",
+    MDRO: "tag-accent",
+    WOUNDCARE: "tag-violet",
+    CUSTOM: "tag-emerald"
+  };
 
   tbody.innerHTML = filtered.map((r) => {
     const stage = getCurrentStage(r);
     const canAct = canActOnRecord(r, ws.user);
-    const modCls = r.module === "IR" ? "tag-crimson" : r.module === "RCA" ? "tag-brass" : r.module === "MDRO" ? "tag-accent" : "tag-violet";
-    const stCls = r.status === "FINAL" ? "tag-emerald" : r.status === "REJECTED" ? "tag-crimson" : canAct ? "tag-brass" : "tag-accent";
+    const modCls = modColorMap[r.module] || "tag-accent";
+    const stageLbl = ["DRAFT", "REJECTED", "UNLOCKED"].includes(r.status) ? LIFECYCLE_LABEL[r.status] : (TIER_LABEL[stage] || stage);
+    const stCls = r.status === "FINAL" ? "tag-emerald" : r.status === "REJECTED" ? "tag-crimson" : r.status === "DRAFT" ? "tag-violet" : canAct ? "tag-brass" : "tag-accent";
 
     return `
       <tr>
+        <td class="text-center">${canAct ? `<input type="checkbox" class="wf-row-chk" value="${esc(r.id)}" ${ws.selectedWfIds.has(r.id) ? "checked" : ""}>` : ""}</td>
         <td><span class="tag ${modCls}">${esc(r.module)}</span></td>
         <td>
-          <div class="font-mono" style="font-weight:700;">${esc(r.ref)}</div>
-          <div class="font-mono" style="font-size:0.66rem;color:var(--dim);">${esc(r.id.slice(0, 13))}…</div>
+          <div class="font-mono" style="font-weight:700;">
+            ${esc(r.ref)}
+            ${r.isFlagged ? `<span class="tag tag-crimson" style="margin-left:0.2rem;" title="${esc((r.flagReasons || []).join(", "))}">⚑</span>` : ""}
+          </div>
+          <div style="font-size:0.68rem;color:var(--dim);">${esc(r.program || "")}</div>
         </td>
         <td>
           <div style="font-weight:700;">${esc(r.facilityName)}</div>
           <div style="font-size:0.72rem;color:var(--muted);">${esc(r.state)} · ${esc(r.date)}</div>
         </td>
-        <td style="max-width:19rem;font-size:0.78rem;">${esc(summarizeRecord(r))}</td>
+        <td style="max-width:17rem;font-size:0.78rem;">${esc(summarizeRecord(r))}</td>
+        <td>${getQueueAgeHtml(r)}</td>
         <td>
-          <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
-            <span class="tag ${stCls}">${r.status === "REJECTED" ? "Returned: " : ""}${esc(TIER_LABEL[stage] || stage)}</span>
+          <div style="display:flex;align-items:center;gap:0.3rem;flex-wrap:wrap;">
+            <span class="tag ${stCls}">${esc(stageLbl)}</span>
             ${getSlaBadge(r)}
           </div>
         </td>
         <td class="text-right" style="white-space:nowrap;">
           ${r.module === "MDRO"
-            ? `<button type="button" class="btn btn-xs ${canAct ? "btn-brass" : ""}" data-wf-mdro="${esc(r.id)}">${canAct ? "Inspect & Act" : "Dossier"}</button>`
-            : `<button type="button" class="btn btn-xs ${canAct ? "btn-brass" : ""}" data-wf-review="${esc(r.id)}">${canAct ? "Review / Approve" : "Inspect"}</button>`}
+            ? `<button type="button" class="btn btn-xs ${canAct ? "btn-brass" : ""}" data-wf-mdro="${esc(r.id)}">${canAct ? "Review" : "Dossier"}</button>`
+            : `<button type="button" class="btn btn-xs ${canAct ? "btn-brass" : ""}" data-wf-review="${esc(r.id)}">${canAct ? "Review" : "Inspect"}</button>`}
         </td>
       </tr>`;
   }).join("");
 
+  tbody.querySelectorAll(".wf-row-chk").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      if (chk.checked) ws.selectedWfIds.add(chk.value);
+      else ws.selectedWfIds.delete(chk.value);
+      updateWfBatchBar();
+    });
+  });
+
   tbody.querySelectorAll("[data-wf-review]").forEach((b) => {
-    b.addEventListener("click", () => openWorkflowModal(b.dataset.wfReview));
+    b.addEventListener("click", () => openWorkflowDrawer(b.dataset.wfReview));
   });
   tbody.querySelectorAll("[data-wf-mdro]").forEach((b) => {
     b.addEventListener("click", () => {
@@ -428,6 +588,17 @@ function renderWorkflowView() {
       openMdroDossier(b.dataset.wfMdro);
     });
   });
+}
+
+function setWfQueueTab(tab) {
+  ws.wfTab = tab;
+  document.querySelectorAll("#wf-queue-tabs [data-wf-tab]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.wfTab === tab);
+  });
+  ws.selectedWfIds.clear();
+  getEl("wf-chk-all").checked = false;
+  updateWfBatchBar();
+  renderWorkflowView();
 }
 
 function getPiiKeysForRecord(rec) {
@@ -438,7 +609,7 @@ function getPiiKeysForRecord(rec) {
   return keys;
 }
 
-function formatDataValueForModal(key, val) {
+function formatDataValueForDrawer(key, val) {
   if (val === null || val === undefined || val === "") return "—";
   if (typeof val === "object" && val.__pii !== undefined) {
     return ws.wfmPiiRevealed ? (ws.wfmUnmasked[key] || val.masked || "—") : (val.masked || "••••••");
@@ -451,29 +622,45 @@ function formatDataValueForModal(key, val) {
   return String(val).slice(0, 180);
 }
 
-function renderWorkflowModalContent(rec) {
+function renderWorkflowDrawerContent(rec) {
   const stage = getCurrentStage(rec);
   const canAct = canActOnRecord(rec, ws.user);
   const piiKeys = getPiiKeysForRecord(rec);
 
   getEl("wfm-mod-tag").textContent = rec.module;
   getEl("wfm-ref").textContent = rec.ref;
-  getEl("wfm-stage-tag").textContent = TIER_LABEL[stage] || stage;
-  getEl("wfm-sub").textContent = `${rec.facilityName} (${rec.state}) · UUID: ${rec.id} · Created ${formatDateTime(rec.createdAt)}`;
+  getEl("wfm-stage-tag").textContent = ["DRAFT", "REJECTED", "UNLOCKED"].includes(rec.status) ? LIFECYCLE_LABEL[rec.status] : (TIER_LABEL[stage] || stage);
+  getEl("wfm-sub").textContent = `${rec.facilityName} (${rec.state}) · ${rec.program || ""} · Created ${formatDateTime(rec.createdAt)}`;
+
+  const flgEl = getEl("wfm-flag-banner");
+  if (rec.isFlagged && (rec.flagReasons || []).length) {
+    flgEl.classList.remove("hidden");
+    flgEl.innerHTML = `<div><strong>Priority Flag Triggered:</strong> ${esc(rec.flagReasons.join(" · "))}</div>`;
+  } else {
+    flgEl.classList.add("hidden");
+  }
+
+  const rejEl = getEl("wfm-rej-banner");
+  if (rec.status === "REJECTED" && rec.rejectionReason) {
+    rejEl.classList.remove("hidden");
+    rejEl.innerHTML = `<div><strong>Returned for Revision:</strong> ${esc(rec.rejectionReason)}</div>`;
+  } else {
+    rejEl.classList.add("hidden");
+  }
 
   const stages = Array.isArray(rec.stages) ? rec.stages : [];
   getEl("wfm-pipeline").innerHTML = stages.map((st, idx) => {
-    const isDone = rec.status === "FINAL" || idx < (rec.stageIdx ?? 0);
-    const isCurrent = rec.status !== "FINAL" && idx === (rec.stageIdx ?? 0);
+    const isDone = rec.status === "FINAL" || (rec.status === "ACTIVE" && idx < (rec.stageIdx ?? 0));
+    const isCurrent = rec.status === "ACTIVE" && idx === (rec.stageIdx ?? 0);
     const cls = isDone ? "tag-emerald" : isCurrent ? "tag-brass" : "tag-neutral";
     return `<span class="tag ${cls}">${idx + 1}. ${esc(TIER_LABEL[st] || st)}</span>${idx < stages.length - 1 ? `<span class="wf-arrow">→</span>` : ""}`;
   }).join("");
 
   const detailEntries = Object.entries(rec.data || {}).filter(([k]) => !k.startsWith("__") && k !== "rowLockHash" && k !== "formStage");
-  getEl("wfm-details").innerHTML = detailEntries.slice(0, 18).map(([k, v]) => `
+  getEl("wfm-details").innerHTML = detailEntries.slice(0, 20).map(([k, v]) => `
     <div>
       <div class="lbl" style="margin:0;font-size:0.62rem;">${esc(k)}</div>
-      <div style="font-weight:600;word-break:break-word;">${esc(formatDataValueForModal(k, v))}</div>
+      <div style="font-weight:600;word-break:break-word;">${esc(formatDataValueForDrawer(k, v))}</div>
     </div>`).join("");
 
   getEl("wfm-audit").innerHTML = (rec.audit || []).map((a) => `
@@ -484,35 +671,34 @@ function renderWorkflowModalContent(rec) {
     </div>`).join("");
 
   getEl("wfm-action-panel").classList.toggle("hidden", !canAct);
-  getEl("wfm-btn-approve").classList.toggle("hidden", !canAct);
-  getEl("wfm-btn-reject").classList.toggle("hidden", !canAct);
   getEl("wfm-btn-reveal-pii").classList.toggle("hidden", !(piiKeys.length && canViewUnmaskedPII(ws.user) && !ws.wfmPiiRevealed));
-  getEl("wfm-btn-open-module").classList.toggle("hidden", rec.module === "CUSTOM");
+  const canUnlock = ["HQ", "JKN", "FACILITY_APPROVER"].includes(ws.user.role) && (rec.status === "ACTIVE" || rec.status === "FINAL");
+  getEl("wfm-btn-unlock").classList.toggle("hidden", !canUnlock);
   getEl("wfm-remarks").value = "";
 }
 
-function openWorkflowModal(recordId) {
+function openWorkflowDrawer(recordId) {
   const rec = ws.records.find((r) => r.id === recordId);
-  if (!rec) {
-    showToast("Record not found in your scope.", "err");
-    return;
-  }
+  if (!rec) return showToast("Record not found in your scope.", "err");
   ws.activeWfRecordId = recordId;
   ws.wfmPiiRevealed = false;
   ws.wfmUnmasked = {};
-  renderWorkflowModalContent(rec);
-  openModal("modal-wf-review");
+  renderWorkflowDrawerContent(rec);
+  openDrawer("drawer-wf-review");
 }
 
 async function handleWorkflowDecision(decision) {
   const rec = ws.records.find((r) => r.id === ws.activeWfRecordId);
   if (!rec) return;
   const remarks = getEl("wfm-remarks").value.trim();
+  if (decision === "REJECT" && !remarks) {
+    return showToast("Enter remarks explaining what needs to be corrected.", "warn");
+  }
   const btn = getEl(decision === "APPROVE" ? "wfm-btn-approve" : "wfm-btn-reject");
   btn.disabled = true;
   try {
     await advanceWorkflow(rec.id, decision, remarks, ws.user);
-    closeModal("modal-wf-review");
+    closeDrawer("drawer-wf-review");
     await refreshAllRecords();
     showToast(
       decision === "APPROVE" ? `Record ${rec.ref} approved and advanced.` : `Record ${rec.ref} returned for revision.`,
@@ -557,35 +743,39 @@ function printCustomRecord(rec) {
   printHtmlSheet(html);
 }
 
-function populateCustomFacilities() {
+function populateCustomFacilities(prefState = "", prefFacId = "") {
   const scoped = getScopedFacilities();
   const stList = [...new Set(scoped.map((f) => f.state))];
   const statesToShow = stList.length ? STATES.filter((s) => stList.includes(s)) : STATES;
   const stSel = getEl("cs-state");
   stSel.innerHTML = statesToShow.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
-  if (ws.user.state && statesToShow.includes(ws.user.state)) stSel.value = ws.user.state;
-  filterCustomFacilities();
+  if (prefState && statesToShow.includes(prefState)) stSel.value = prefState;
+  else if (ws.user.state && statesToShow.includes(ws.user.state)) stSel.value = ws.user.state;
+  filterCustomFacilities(prefFacId);
 }
 
-function filterCustomFacilities() {
+function filterCustomFacilities(prefFacId = "") {
   const st = getEl("cs-state").value;
   const list = getScopedFacilities().filter((f) => f.state === st);
   const final = list.length ? list : getScopedFacilities();
   const fSel = getEl("cs-facility");
   fSel.innerHTML = final.map((f) => `<option value="${esc(f.id)}">${esc(f.name)} (${esc(f.type)})</option>`).join("");
-  if (ws.user.facilityId && final.some((f) => f.id === ws.user.facilityId)) fSel.value = ws.user.facilityId;
+  if (prefFacId && final.some((f) => f.id === prefFacId)) fSel.value = prefFacId;
+  else if (ws.user.facilityId && final.some((f) => f.id === ws.user.facilityId)) fSel.value = ws.user.facilityId;
 }
 
-function addDynamicTableRow(field, tbodyEl, footEl) {
+function addDynamicTableRow(field, tbodyEl, footEl, rowData = null) {
   const cols = field.columns || [];
   const tr = document.createElement("tr");
   tr.innerHTML = cols.map((col, idx) => {
+    const ck = col.key || `c${idx}`;
     const cType = col.type || "text";
+    const val = rowData ? (rowData[ck] ?? "") : "";
     if (cType === "select") {
       const opts = (Array.isArray(col.options) ? col.options : String(col.options || "").split(",")).map((o) => o.trim()).filter(Boolean);
-      return `<td><select class="cs-dt-cell" data-col-key="${esc(col.key || `c${idx}`)}">${opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select></td>`;
+      return `<td><select class="cs-dt-cell" data-col-key="${esc(ck)}">${opts.map((o) => `<option value="${esc(o)}" ${String(o) === String(val) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`;
     }
-    return `<td><input type="${cType === "number" ? "number" : cType === "date" ? "date" : "text"}" step="any" class="cs-dt-cell" data-col-key="${esc(col.key || `c${idx}`)}" placeholder="${esc(col.label || "")}"></td>`;
+    return `<td><input type="${cType === "number" ? "number" : cType === "date" ? "date" : "text"}" step="any" class="cs-dt-cell" data-col-key="${esc(ck)}" value="${esc(val)}" placeholder="${esc(col.label || "")}"></td>`;
   }).join("") + `<td class="text-center"><button type="button" class="btn btn-xs btn-ghost cs-dt-del" style="color:var(--crimson);">✕</button></td>`;
 
   tr.querySelector(".cs-dt-del").addEventListener("click", () => {
@@ -623,14 +813,68 @@ function updateDynamicTableSums(field, tbodyEl, footEl) {
   }).join("")}<td></td></tr>`;
 }
 
-function renderCustomFormRunner(formDef) {
+function hydrateCustomFormValues(formDef, savedData = {}) {
+  const root = getEl("cs-fields-container");
+  (formDef.fields || []).forEach((f) => {
+    if (f.type === "section" || f.type === "signature") return;
+    const val = savedData[f.key];
+    if (val === undefined || val === null) return;
+    const wrap = root.querySelector(`[data-field-wrapper="${CSS.escape(f.key)}"]`);
+    if (!wrap) return;
+
+    if (f.type === "matrix" && typeof val === "object") {
+      (f.rows || []).forEach((rLbl, rIdx) => {
+        const rv = val[rLbl];
+        if (!rv) return;
+        const arr = Array.isArray(rv) ? rv : [rv];
+        arr.forEach((v) => {
+          const inp = root.querySelector(`input[name="csm_${CSS.escape(f.key)}_${rIdx}"][value="${CSS.escape(String(v))}"]`);
+          if (inp) inp.checked = true;
+        });
+      });
+    } else if (f.type === "table" && Array.isArray(val) && val.length) {
+      const tb = wrap.querySelector(".cs-dt-tbody");
+      const tf = wrap.querySelector("tfoot");
+      if (tb) {
+        tb.innerHTML = "";
+        val.forEach((rObj) => addDynamicTableRow(f, tb, tf, rObj));
+      }
+    } else if (f.type === "radio") {
+      const inp = root.querySelector(`input[name="csr_${CSS.escape(f.key)}"][value="${CSS.escape(String(val))}"]`);
+      if (inp) inp.checked = true;
+    } else if (f.type === "checkbox" && Array.isArray(val)) {
+      wrap.querySelectorAll(".cs-chk-inp").forEach((c) => { c.checked = val.includes(c.value); });
+    } else {
+      const inp = wrap.querySelector(".cs-std-inp");
+      if (inp) {
+        inp.value = typeof val === "object" && val.__pii !== undefined ? (val.masked || "") : String(val);
+      }
+    }
+  });
+  evaluateCustomFormState();
+}
+
+function renderCustomFormRunner(formDef, existingRec = null, deviceDraft = null) {
   ws.activeCustomForm = formDef;
+  ws.editingCustomRecord = existingRec;
+  ws.activeCustomDraftId = deviceDraft?.id || null;
   ws.customSigPads = {};
 
-  setTopbarTitle(formDef.name, `${formDef.program} · Published Form Engine Instrument`);
-  getEl("cs-program-eyebrow").textContent = `${formDef.program} · Form Engine`;
+  setTopbarTitle(formDef.name, `${formDef.program} · v${formDef.version || "1.0"} · Published Surveillance`);
+  getEl("cs-program-eyebrow").textContent = `${formDef.program} · v${formDef.version || "1.0"}`;
   getEl("cs-title").textContent = formDef.name;
-  getEl("cs-desc").textContent = formDef.description || "Complete all required fields below and submit to the configured approval route.";
+  getEl("cs-desc").textContent = formDef.description || "Complete the surveillance fields below. Supports progressive cloud drafts and encrypted offline device drafts.";
+  getEl("cs-edit-tag").textContent = existingRec
+    ? `${existingRec.ref} · ${LIFECYCLE_LABEL[existingRec.status] || existingRec.status}`
+    : deviceDraft ? "Device Draft (Offline)" : "New Entry";
+
+  const rejBanner = getEl("cs-rej-banner");
+  if (existingRec?.status === "REJECTED" && existingRec.rejectionReason) {
+    rejBanner.classList.remove("hidden");
+    rejBanner.innerHTML = `<div><strong>Returned for Correction:</strong> ${esc(existingRec.rejectionReason)}</div>`;
+  } else {
+    rejBanner.classList.add("hidden");
+  }
 
   const pubLink = getEl("cs-public-link");
   if (formDef.isPublic) {
@@ -645,8 +889,8 @@ function renderCustomFormRunner(formDef) {
     `<span class="tag tag-accent">${idx + 1}. ${esc(TIER_LABEL[s] || s)}</span>${idx < stages.length - 1 ? `<span class="wf-arrow">→</span>` : ""}`
   ).join("");
 
-  populateCustomFacilities();
-  getEl("cs-date").value = new Date().toISOString().slice(0, 10);
+  populateCustomFacilities(existingRec?.state || deviceDraft?.data?.state || "", existingRec?.facilityId || deviceDraft?.data?.facilityId || "");
+  getEl("cs-date").value = existingRec?.date || deviceDraft?.data?.date || new Date().toISOString().slice(0, 10);
 
   const container = getEl("cs-fields-container");
   container.innerHTML = "";
@@ -676,16 +920,10 @@ function renderCustomFormRunner(formDef) {
       const cols = f.columns || [];
       const inpType = f.multiSelect ? "checkbox" : "radio";
       wrap.innerHTML = `
-        <label class="lbl ${reqCls}">${esc(f.label)}</label>
-        ${helpHtml}
+        <label class="lbl ${reqCls}">${esc(f.label)}</label>${helpHtml}
         <div class="matrix-wrap" style="margin-top:0.35rem;">
           <table class="matrix-tbl">
-            <thead>
-              <tr>
-                <th>Statement / Item</th>
-                ${cols.map((c) => `<th>${esc(c)}</th>`).join("")}
-              </tr>
-            </thead>
+            <thead><tr><th>Statement / Item</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
             <tbody>
               ${rows.map((rLbl, rIdx) => `
                 <tr>
@@ -708,16 +946,10 @@ function renderCustomFormRunner(formDef) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;">
           <label class="lbl ${reqCls}" style="margin:0;">${esc(f.label)}</label>
           <button type="button" class="btn btn-xs cs-dt-add">+ Add Row</button>
-        </div>
-        ${helpHtml}
+        </div>${helpHtml}
         <div class="dyn-table-wrap">
           <table class="edit-tbl">
-            <thead>
-              <tr>
-                ${cols.map((c) => `<th>${esc(c.label || c.key)}</th>`).join("")}
-                <th style="width:2.2rem;"></th>
-              </tr>
-            </thead>
+            <thead><tr>${cols.map((c) => `<th>${esc(c.label || c.key)}</th>`).join("")}<th style="width:2.2rem;"></th></tr></thead>
             <tbody class="cs-dt-tbody" data-field-key="${esc(f.key)}"></tbody>
             <tfoot class="dyn-table-foot hidden"></tfoot>
           </table>
@@ -733,8 +965,7 @@ function renderCustomFormRunner(formDef) {
     if (f.type === "signature") {
       const cid = `cs-sig-${fIdx}`;
       wrap.innerHTML = `
-        <label class="lbl ${reqCls}">${esc(f.label)}</label>
-        ${helpHtml}
+        <label class="lbl ${reqCls}">${esc(f.label)}</label>${helpHtml}
         <div class="sig-box" style="margin-top:0.3rem;">
           <div class="sig-canvas-wrap"><canvas id="${cid}" class="sig-canvas"></canvas></div>
           <div style="margin-top:0.4rem;display:flex;justify-content:flex-end;">
@@ -771,7 +1002,10 @@ function renderCustomFormRunner(formDef) {
     el.addEventListener("change", evaluateCustomFormState);
   });
 
-  evaluateCustomFormState();
+  if (existingRec?.data) hydrateCustomFormValues(formDef, existingRec.data);
+  else if (deviceDraft?.data?.raw) hydrateCustomFormValues(formDef, deviceDraft.data.raw);
+  else evaluateCustomFormState();
+
   renderCustomRecordsTable(formDef);
 }
 
@@ -795,10 +1029,7 @@ function collectCustomFormValues(formDef) {
         } else {
           mVal[rLbl] = checked[0]?.value || "";
           const sc = parseFloat(checked[0]?.dataset.score);
-          if (Number.isFinite(sc)) {
-            sumScore += sc;
-            countScore++;
-          }
+          if (Number.isFinite(sc)) { sumScore += sc; countScore++; }
         }
       });
       data[f.key] = mVal;
@@ -824,9 +1055,7 @@ function collectCustomFormValues(formDef) {
       }
       data[f.key] = rows;
       numericVars[`${f.key}_rows`] = rows.length;
-      Object.entries(colSums).forEach(([ck, sum]) => {
-        numericVars[`${f.key}_${ck}_sum`] = sum;
-      });
+      Object.entries(colSums).forEach(([ck, sum]) => { numericVars[`${f.key}_${ck}_sum`] = sum; });
     } else if (f.type === "signature") {
       data[f.key] = ws.customSigPads[f.key]?.toDataURL() || "";
     } else if (f.type === "radio") {
@@ -871,9 +1100,7 @@ function evaluateCustomFormState() {
     });
   });
 
-  const formulas = Array.isArray(formDef.formulas) && formDef.formulas.length
-    ? formDef.formulas
-    : formDef.formula ? [formDef.formula] : [];
+  const formulas = Array.isArray(formDef.formulas) && formDef.formulas.length ? formDef.formulas : formDef.formula ? [formDef.formula] : [];
   const fBox = getEl("cs-formulas-box");
   if (!formulas.length) {
     fBox.classList.add("hidden");
@@ -891,19 +1118,46 @@ function evaluateCustomFormState() {
   }).join("");
 }
 
-async function handleCustomFormSubmit(e) {
-  e.preventDefault();
+async function saveCustomDeviceDraft() {
   const formDef = ws.activeCustomForm;
   if (!formDef) return;
-  const btn = getEl("cs-btn-submit");
+  const { data } = collectCustomFormValues(formDef);
+  const saved = await saveDeviceDraft({
+    id: ws.activeCustomDraftId || undefined,
+    module: "CUSTOM",
+    customFormId: formDef.id,
+    ref: ws.editingCustomRecord?.ref || "CS-DRAFT",
+    title: `${formDef.name} (Offline Draft)`,
+    ownerUid: ws.user.uid,
+    program: formDef.program || ws.user.program || "",
+    data: {
+      state: getEl("cs-state").value,
+      facilityId: getEl("cs-facility").value,
+      date: getEl("cs-date").value,
+      raw: data
+    }
+  });
+  ws.activeCustomDraftId = saved.id;
+  getEl("cs-edit-tag").textContent = "Device Draft (Offline)";
+  await refreshOfflineBar();
+  showToast("Draft saved securely on this device (AES-GCM encrypted).", "ok");
+}
+
+async function persistCustomForm(asDraft = false) {
+  const formDef = ws.activeCustomForm;
+  if (!formDef) return;
+  if (!isOnline() && asDraft) {
+    await saveCustomDeviceDraft();
+    showToast("Offline detected — saved as encrypted Device Draft instead.", "warn");
+    return;
+  }
+
+  const btn = getEl(asDraft ? "cs-btn-save-draft" : "cs-btn-submit");
   btn.disabled = true;
-  btn.textContent = "Submitting...";
 
   try {
     const { data, numericVars } = collectCustomFormValues(formDef);
-    const formulas = Array.isArray(formDef.formulas) && formDef.formulas.length
-      ? formDef.formulas
-      : formDef.formula ? [formDef.formula] : [];
+    const formulas = Array.isArray(formDef.formulas) && formDef.formulas.length ? formDef.formulas : formDef.formula ? [formDef.formula] : [];
     if (formulas.length) {
       data.__formulas = {};
       formulas.forEach((fm) => {
@@ -919,40 +1173,103 @@ async function handleCustomFormSubmit(e) {
     const stages = await resolveStagesForFacility("CUSTOM", facObj, formDef.stages);
     const wfs = await listWorkflows();
     const slaDue = new Date(Date.now() + (wfs.CUSTOM?.slaDays || 14) * 86400000).toISOString();
-    const ref = `CS-${facObj?.code || "MOH"}-${Date.now().toString().slice(-5)}`;
+    const ref = ws.editingCustomRecord?.ref || `CS-${facObj?.code || "MOH"}-${Date.now().toString().slice(-5)}`;
 
-    await createRecord({
-      module: "CUSTOM",
-      customFormId: formDef.id,
-      customFormName: formDef.name,
-      ref,
-      date: getEl("cs-date").value || new Date().toISOString().slice(0, 10),
-      state: facObj?.state || getEl("cs-state").value,
-      pkdId: facObj?.pkdId || "",
-      facilityId: facObj?.id || facId,
-      facilityName: facObj?.name || "",
-      program: formDef.program || "Medical Programme",
-      stages,
-      stageIdx: 0,
-      status: "ACTIVE",
-      slaDueAt: slaDue,
-      data: encryptedData,
-      initialRemarks: `Submitted via ${formDef.name}`
-    }, ws.user);
+    if (!isOnline()) {
+      await queueOfflineAction({
+        kind: ws.editingCustomRecord ? "RECORD_UPDATE" : "RECORD_CREATE",
+        module: "CUSTOM",
+        label: `${formDef.name} (${ref})`,
+        ownerUid: ws.user.uid,
+        payload: ws.editingCustomRecord
+          ? {
+              recordId: ws.editingCustomRecord.id,
+              patch: { date: getEl("cs-date").value, status: "ACTIVE", stageIdx: 0, rejectionReason: "", data: encryptedData },
+              auditAction: "Submitted Offline",
+              remarks: formDef.name
+            }
+          : {
+              module: "CUSTOM",
+              customFormId: formDef.id,
+              customFormName: formDef.name,
+              ref,
+              date: getEl("cs-date").value || new Date().toISOString().slice(0, 10),
+              state: facObj?.state || getEl("cs-state").value,
+              pkdId: facObj?.pkdId || "",
+              facilityId: facObj?.id || facId,
+              facilityName: facObj?.name || "",
+              program: formDef.program || ws.user.program || "Medical Programme",
+              stages,
+              stageIdx: 0,
+              status: "ACTIVE",
+              slaDueAt: slaDue,
+              data: encryptedData,
+              initialRemarks: `Submitted offline via ${formDef.name}`
+            }
+      });
+      if (ws.activeCustomDraftId) {
+        await deleteDeviceDraft(ws.activeCustomDraftId);
+        ws.activeCustomDraftId = null;
+      }
+      await refreshOfflineBar();
+      renderCustomFormRunner(formDef);
+      showToast(`Offline: ${ref} queued encrypted for sync.`, "warn");
+      return;
+    }
+
+    if (ws.editingCustomRecord) {
+      await updateRecord(
+        ws.editingCustomRecord.id,
+        {
+          date: getEl("cs-date").value,
+          status: asDraft ? (ws.editingCustomRecord.status === "REJECTED" ? "REJECTED" : "DRAFT") : "ACTIVE",
+          stageIdx: 0,
+          rejectionReason: asDraft ? (ws.editingCustomRecord.rejectionReason || "") : "",
+          data: encryptedData
+        },
+        ws.user,
+        asDraft ? "Saved Draft" : "Submitted for Verification",
+        formDef.name
+      );
+    } else {
+      await createRecord({
+        module: "CUSTOM",
+        customFormId: formDef.id,
+        customFormName: formDef.name,
+        ref,
+        date: getEl("cs-date").value || new Date().toISOString().slice(0, 10),
+        state: facObj?.state || getEl("cs-state").value,
+        pkdId: facObj?.pkdId || "",
+        facilityId: facObj?.id || facId,
+        facilityName: facObj?.name || "",
+        program: formDef.program || ws.user.program || "Medical Programme",
+        stages,
+        stageIdx: 0,
+        status: asDraft ? "DRAFT" : "ACTIVE",
+        slaDueAt: slaDue,
+        data: encryptedData,
+        initialRemarks: `Submitted via ${formDef.name}`
+      }, ws.user);
+    }
+
+    if (ws.activeCustomDraftId) {
+      await deleteDeviceDraft(ws.activeCustomDraftId);
+      ws.activeCustomDraftId = null;
+      await refreshOfflineBar();
+    }
 
     renderCustomFormRunner(formDef);
     await refreshAllRecords();
-    showToast(`Record ${ref} submitted to approval queue.`, "ok");
+    showToast(asDraft ? `Saved ${ref} as Draft.` : `Record ${ref} submitted to approval queue.`, "ok");
   } catch (err) {
     showToast(err?.message || "Submission failed.", "err");
   } finally {
     btn.disabled = false;
-    btn.textContent = "Submit to Approval Workflow";
   }
 }
 
 function renderCustomRecordsTable(formDef) {
-  const recs = ws.records.filter((r) => r.module === "CUSTOM" && r.customFormId === formDef.id);
+  const recs = getScopedRecords().filter((r) => r.module === "CUSTOM" && r.customFormId === formDef.id);
   getEl("cs-rec-count").textContent = `${recs.length} Record${recs.length !== 1 ? "s" : ""}`;
   const previewFields = (formDef.fields || []).filter((f) => f.type !== "section" && f.type !== "signature").slice(0, 4);
 
@@ -972,39 +1289,52 @@ function renderCustomRecordsTable(formDef) {
     return;
   }
 
-  tbody.innerHTML = recs.map((r) => `
-    <tr>
-      <td class="font-mono" style="font-weight:700;">${esc(r.ref)}</td>
-      <td>${esc(r.date)}</td>
-      <td><div style="font-weight:700;">${esc(r.facilityName)}</div><div style="font-size:0.72rem;color:var(--muted);">${esc(r.state)}</div></td>
-      ${previewFields.map((f) => {
-        const v = r.data?.[f.key];
-        let txt = "—";
-        if (v && typeof v === "object" && v.__pii !== undefined) txt = v.masked || "••••••";
-        else if (Array.isArray(v)) txt = `${v.length} row(s)`;
-        else if (v && typeof v === "object") txt = `${Object.keys(v).length} item(s)`;
-        else if (v !== undefined && v !== null && v !== "") txt = String(v).slice(0, 40);
-        return `<td>${esc(txt)}</td>`;
-      }).join("")}
-      <td><span class="tag tag-accent">${esc(TIER_LABEL[getCurrentStage(r)] || r.status)}</span></td>
-      <td class="text-right"><button type="button" class="btn btn-xs" data-cs-wf="${esc(r.id)}">Review</button></td>
-    </tr>`).join("");
+  tbody.innerHTML = recs.map((r) => {
+    const editable = canEditRecord(r, ws.user) && ["DRAFT", "REJECTED", "UNLOCKED"].includes(r.status);
+    const stageLbl = ["DRAFT", "REJECTED", "UNLOCKED"].includes(r.status) ? LIFECYCLE_LABEL[r.status] : (TIER_LABEL[getCurrentStage(r)] || r.status);
+    return `
+      <tr>
+        <td class="font-mono" style="font-weight:700;">${esc(r.ref)}${r.isFlagged ? ` <span class="tag tag-crimson">⚑</span>` : ""}</td>
+        <td>${esc(r.date)}</td>
+        <td><div style="font-weight:700;">${esc(r.facilityName)}</div><div style="font-size:0.72rem;color:var(--muted);">${esc(r.state)}</div></td>
+        ${previewFields.map((f) => {
+          const v = r.data?.[f.key];
+          let txt = "—";
+          if (v && typeof v === "object" && v.__pii !== undefined) txt = v.masked || "••••••";
+          else if (Array.isArray(v)) txt = `${v.length} row(s)`;
+          else if (v && typeof v === "object") txt = `${Object.keys(v).length} item(s)`;
+          else if (v !== undefined && v !== null && v !== "") txt = String(v).slice(0, 40);
+          return `<td>${esc(txt)}</td>`;
+        }).join("")}
+        <td><span class="tag ${r.status === "FINAL" ? "tag-emerald" : r.status === "REJECTED" ? "tag-crimson" : r.status === "DRAFT" ? "tag-violet" : "tag-accent"}">${esc(stageLbl)}</span></td>
+        <td class="text-right" style="white-space:nowrap;">
+          ${editable ? `<button type="button" class="btn btn-primary btn-xs" data-cs-edit="${esc(r.id)}">Edit</button>` : ""}
+          <button type="button" class="btn btn-xs" data-cs-wf="${esc(r.id)}">Review</button>
+        </td>
+      </tr>`;
+  }).join("");
 
+  tbody.querySelectorAll("[data-cs-edit]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const rec = recs.find((x) => x.id === b.dataset.csEdit);
+      if (rec) renderCustomFormRunner(formDef, rec);
+    });
+  });
   tbody.querySelectorAll("[data-cs-wf]").forEach((b) => {
-    b.addEventListener("click", () => openWorkflowModal(b.dataset.csWf));
+    b.addEventListener("click", () => openWorkflowDrawer(b.dataset.csWf));
   });
 }
 
 function switchView(viewKey, customFormId = null) {
   ws.activeView = viewKey;
-  ["workflow", "ir", "rca", "mdro", "custom"].forEach((k) => {
+  ["workflow", "ir", "rca", "mdro", "kpi", "woundcare", "custom"].forEach((k) => {
     getEl(`view-${k}`)?.classList.toggle("active", k === viewKey);
   });
 
   document.querySelectorAll("#app-sidebar [data-nav-view]").forEach((a) => {
     a.classList.toggle("active", a.dataset.navView === viewKey && !customFormId);
   });
-  renderSidebarCustomForms(ws.forms, customFormId || "", (fid) => switchView("custom", fid));
+  renderUnifiedSidebarCatalog(ws.catalog, viewKey, customFormId || "", (v, cid) => switchView(v, cid));
 
   if (viewKey === "custom" && customFormId) {
     const def = ws.forms.find((f) => f.id === customFormId);
@@ -1012,7 +1342,7 @@ function switchView(viewKey, customFormId = null) {
       renderCustomFormRunner(def);
       history.replaceState(null, "", `#custom:${encodeURIComponent(customFormId)}`);
     } else {
-      showToast("Selected custom form definition was not found.", "warn");
+      showToast("Selected surveillance instrument was not found.", "warn");
       switchView("workflow");
       return;
     }
@@ -1026,6 +1356,8 @@ function switchView(viewKey, customFormId = null) {
   if (viewKey === "ir") renderIrList();
   if (viewKey === "rca") renderRcaList();
   if (viewKey === "mdro") renderMdroAll();
+  if (viewKey === "kpi") renderKpiAll();
+  if (viewKey === "woundcare") renderWoundcareList();
   toggleSidebar(false);
 }
 
@@ -1035,8 +1367,36 @@ async function refreshAllRecords() {
   renderIrList();
   renderRcaList();
   renderMdroAll();
+  renderWoundcareList();
   if (ws.activeView === "custom" && ws.activeCustomForm) {
     renderCustomRecordsTable(ws.activeCustomForm);
+  }
+  refreshActionAlerts(ws.user, ws.records);
+}
+
+async function resumeDeviceDraftByInfo(detail) {
+  if (!detail?.draftId) return;
+  const mod = String(detail.module || "").toUpperCase();
+  if (mod === "IR") {
+    switchView("ir");
+    await resumeIrDeviceDraft(detail.draftId);
+  } else if (mod === "RCA") {
+    switchView("rca");
+    await resumeRcaDeviceDraft(detail.draftId);
+  } else if (mod === "MDRO") {
+    switchView("mdro");
+    await resumeMdroDeviceDraft(detail.draftId);
+  } else if (mod === "WOUNDCARE") {
+    switchView("woundcare");
+    await resumeWoundcareDeviceDraft(detail.draftId);
+  } else if (mod === "CUSTOM" && detail.customFormId) {
+    const def = ws.forms.find((f) => f.id === detail.customFormId);
+    const item = await getDeviceDraft(detail.draftId);
+    if (def && item) {
+      switchView("custom", def.id);
+      renderCustomFormRunner(def, null, item);
+      showToast("Resumed encrypted draft from this device.", "info");
+    }
   }
 }
 
@@ -1050,8 +1410,9 @@ function handleHashRoute() {
     if (rec?.module === "IR") { switchView("ir"); openIrDetail(rec.id); }
     else if (rec?.module === "RCA") { switchView("rca"); openRcaDetail(rec.id); }
     else if (rec?.module === "MDRO") { switchView("mdro"); openMdroDossier(rec.id); }
-    else { switchView("workflow"); if (rec) openWorkflowModal(rec.id); }
-  } else if (["workflow", "ir", "rca", "mdro"].includes(hash)) {
+    else if (rec?.module === "WOUNDCARE") { switchView("woundcare"); openWoundcareDetail(rec.id); }
+    else { switchView("workflow"); if (rec) openWorkflowDrawer(rec.id); }
+  } else if (["workflow", "ir", "rca", "mdro", "kpi", "woundcare"].includes(hash)) {
     switchView(hash);
   } else {
     switchView("workflow");
@@ -1062,16 +1423,18 @@ requireAuth({
   minRank: 1,
   pageKey: "workspace",
   pageTitle: "Approval Queue & Case Inbox",
-  pageSubtitle: "Ministry of Health Malaysia · Unified Clinical Surveillance",
-  onSelectCustomForm: (fid) => switchView("custom", fid),
+  pageSubtitle: "Ministry of Health Malaysia · Unified Clinical Surveillance CMS",
+  onSelectModule: (v, cid) => switchView(v, cid),
   onReady: async (profile) => {
     ws.user = profile;
-    const [facilities, forms, initialRecords] = await Promise.all([
+    const [facilities, catalog, forms, initialRecords] = await Promise.all([
       listFacilities(),
+      listSurveillanceCatalog(true),
       listFormDefinitions(false),
       listRecords(profile)
     ]);
     ws.facilities = facilities;
+    ws.catalog = catalog;
     ws.forms = forms;
     ws.records = initialRecords;
 
@@ -1084,18 +1447,49 @@ requireAuth({
       });
     });
 
-    document.querySelectorAll("[data-quick-view]").forEach((btn) => {
-      btn.addEventListener("click", () => switchView(btn.dataset.quickView));
+    document.querySelectorAll("#wf-queue-tabs [data-wf-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => setWfQueueTab(btn.dataset.wfTab));
     });
 
-    ["wf-search", "wf-filter-mod", "wf-filter-status"].forEach((id) => {
+    ["wf-search", "wf-filter-mod", "wf-filter-flag"].forEach((id) => {
       getEl(id).addEventListener("input", renderWorkflowView);
       getEl(id).addEventListener("change", renderWorkflowView);
     });
 
-    getEl("wfm-btn-close").addEventListener("click", () => closeModal("modal-wf-review"));
-    getEl("modal-wf-review").addEventListener("click", (e) => {
-      if (e.target.id === "modal-wf-review") closeModal("modal-wf-review");
+    getEl("wf-chk-all").addEventListener("change", (e) => {
+      document.querySelectorAll("#wf-tbody .wf-row-chk").forEach((c) => {
+        c.checked = e.target.checked;
+        if (e.target.checked) ws.selectedWfIds.add(c.value);
+        else ws.selectedWfIds.delete(c.value);
+      });
+      updateWfBatchBar();
+    });
+    getEl("wf-batch-clear").addEventListener("click", () => {
+      ws.selectedWfIds.clear();
+      getEl("wf-chk-all").checked = false;
+      document.querySelectorAll("#wf-tbody .wf-row-chk").forEach((c) => { c.checked = false; });
+      updateWfBatchBar();
+    });
+    getEl("wf-batch-approve").addEventListener("click", async () => {
+      const ids = Array.from(ws.selectedWfIds);
+      if (!ids.length) return;
+      const ok = await showConfirm({
+        title: "Batch Approve & Advance?",
+        message: `Approve and advance ${ids.length} selected record(s) to their next workflow stage?`,
+        confirmText: `Approve ${ids.length} Record(s)`,
+        variant: "ok"
+      });
+      if (!ok) return;
+      const res = await batchAdvanceWorkflow(ids, "APPROVE", "Batch Queue Verification", ws.user);
+      ws.selectedWfIds.clear();
+      updateWfBatchBar();
+      await refreshAllRecords();
+      showToast(`Approved ${res.processed} record(s)${res.skipped ? ` (${res.skipped} skipped)` : ""}.`, "ok");
+    });
+
+    getEl("wfm-btn-close").addEventListener("click", () => closeDrawer("drawer-wf-review"));
+    getEl("drawer-wf-review").addEventListener("click", (e) => {
+      if (e.target.id === "drawer-wf-review") closeDrawer("drawer-wf-review");
     });
     getEl("wfm-btn-approve").addEventListener("click", () => handleWorkflowDecision("APPROVE"));
     getEl("wfm-btn-reject").addEventListener("click", () => handleWorkflowDecision("REJECT"));
@@ -1107,17 +1501,38 @@ requireAuth({
       ws.wfmUnmasked = await decryptPIIFields(rec.data || {}, piiKeys);
       ws.wfmPiiRevealed = true;
       await logPiiReveal(rec, piiKeys, ws.user);
-      renderWorkflowModalContent(rec);
+      renderWorkflowDrawerContent(rec);
       showToast("Protected PII decrypted and logged in audit trail.", "warn");
+    });
+
+    getEl("wfm-btn-unlock").addEventListener("click", async () => {
+      const rec = ws.records.find((r) => r.id === ws.activeWfRecordId);
+      if (!rec) return;
+      const ok = await showConfirm({
+        title: "Unlock Record for Amendment?",
+        message: `Reopen ${rec.ref} so the reporting facility can make controlled updates?`,
+        confirmText: "Unlock Record",
+        variant: "brass"
+      });
+      if (!ok) return;
+      await unlockRecord(rec.id, "Unlocked from Approval Queue drawer", ws.user);
+      closeDrawer("drawer-wf-review");
+      await refreshAllRecords();
+      showToast(`Record ${rec.ref} unlocked.`, "ok");
     });
 
     getEl("wfm-btn-open-module").addEventListener("click", () => {
       const rec = ws.records.find((r) => r.id === ws.activeWfRecordId);
       if (!rec) return;
-      closeModal("modal-wf-review");
+      closeDrawer("drawer-wf-review");
       if (rec.module === "IR") { switchView("ir"); openIrDetail(rec.id); }
       else if (rec.module === "RCA") { switchView("rca"); openRcaDetail(rec.id); }
       else if (rec.module === "MDRO") { switchView("mdro"); openMdroDossier(rec.id); }
+      else if (rec.module === "WOUNDCARE") { switchView("woundcare"); openWoundcareDetail(rec.id); }
+      else if (rec.module === "CUSTOM" && rec.customFormId) {
+        const def = ws.forms.find((f) => f.id === rec.customFormId);
+        if (def) { switchView("custom", def.id); renderCustomFormRunner(def, rec); }
+      }
     });
 
     getEl("wfm-btn-print").addEventListener("click", () => {
@@ -1126,19 +1541,25 @@ requireAuth({
       if (rec.module === "IR") printIrRecord(rec, ws.wfmPiiRevealed ? ws.wfmUnmasked : null);
       else if (rec.module === "RCA") printRcaRecord(rec, ws.wfmPiiRevealed ? ws.wfmUnmasked.patientRN : null);
       else if (rec.module === "MDRO") printMdroRecord(rec, ws.wfmPiiRevealed ? ws.wfmUnmasked : null);
+      else if (rec.module === "WOUNDCARE") printWoundcareRecord(rec, ws.wfmPiiRevealed ? ws.wfmUnmasked : null);
       else printCustomRecord(rec);
     });
 
-    getEl("cs-state").addEventListener("change", filterCustomFacilities);
-    getEl("cs-entry-form").addEventListener("submit", handleCustomFormSubmit);
+    getEl("cs-state").addEventListener("change", () => filterCustomFacilities());
+    getEl("cs-btn-save-device").addEventListener("click", saveCustomDeviceDraft);
+    getEl("cs-btn-save-draft").addEventListener("click", () => persistCustomForm(true));
+    getEl("cs-entry-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      persistCustomForm(false);
+    });
     getEl("cs-btn-reset").addEventListener("click", () => {
       if (ws.activeCustomForm) renderCustomFormRunner(ws.activeCustomForm);
     });
     getEl("cs-btn-dl-tpl").addEventListener("click", () => {
       if (!ws.activeCustomForm) return;
       try {
-        downloadCustomFormTemplate(ws.activeCustomForm);
-        showToast("Custom Excel template downloaded.", "ok");
+        downloadCustomFormTemplate(ws.activeCustomForm, ws.facilities);
+        showToast("2-sheet Custom Excel template downloaded.", "ok");
       } catch (err) {
         showToast(err?.message || "Template download failed.", "err");
       }
@@ -1184,18 +1605,22 @@ requireAuth({
     const sharedContext = {
       user: ws.user,
       facilities: ws.facilities,
-      getRecords: () => ws.records,
+      getRecords: getScopedRecords,
       refreshRecords: refreshAllRecords,
-      onOpenWorkflowModal: openWorkflowModal,
+      onOpenWorkflowModal: openWorkflowDrawer,
       onOpenRcaForIr: (irRec) => {
         switchView("rca");
         startRcaFromIr(irRec);
       }
     };
 
-    initIrModule({ ...sharedContext, container: getEl("view-ir") });
-    initRcaModule({ ...sharedContext, container: getEl("view-rca") });
-    await initMdroModule({ ...sharedContext, container: getEl("view-mdro") });
+    await Promise.all([
+      initIrModule({ ...sharedContext, container: getEl("view-ir") }),
+      initRcaModule({ ...sharedContext, container: getEl("view-rca") }),
+      initMdroModule({ ...sharedContext, container: getEl("view-mdro") }),
+      initKpiModule({ ...sharedContext, container: getEl("view-kpi") }),
+      initWoundcareModule({ ...sharedContext, container: getEl("view-woundcare") })
+    ]);
 
     ws.unsubscribe = subscribeRecords(ws.user, (liveRows) => {
       ws.records = liveRows;
@@ -1203,13 +1628,38 @@ requireAuth({
       if (ws.activeView === "ir") renderIrList();
       if (ws.activeView === "rca") renderRcaList();
       if (ws.activeView === "mdro") renderMdroAll();
-      if (ws.activeView === "custom" && ws.activeCustomForm) {
-        renderCustomRecordsTable(ws.activeCustomForm);
-      }
+      if (ws.activeView === "woundcare") renderWoundcareList();
+      if (ws.activeView === "custom" && ws.activeCustomForm) renderCustomRecordsTable(ws.activeCustomForm);
+      refreshActionAlerts(ws.user, liveRows);
+    });
+
+    window.addEventListener("myq:program-change", () => {
+      renderWorkflowView();
+      if (ws.activeView === "ir") renderIrList();
+      if (ws.activeView === "rca") renderRcaList();
+      if (ws.activeView === "mdro") renderMdroAll();
+      if (ws.activeView === "kpi") renderKpiAll();
+      if (ws.activeView === "woundcare") renderWoundcareList();
+      if (ws.activeView === "custom" && ws.activeCustomForm) renderCustomRecordsTable(ws.activeCustomForm);
+    });
+
+    window.addEventListener("myq:offline-synced", () => {
+      refreshAllRecords();
+      if (ws.activeView === "kpi") renderKpiAll();
+    });
+
+    window.addEventListener("myq:resume-device-draft", (e) => {
+      resumeDeviceDraftByInfo(e.detail);
     });
 
     window.addEventListener("hashchange", handleHashRoute);
     handleHashRoute();
+
+    const pendingResume = recallContext("resume_device_draft", null);
+    if (pendingResume) {
+      rememberContext("resume_device_draft", null);
+      await resumeDeviceDraftByInfo(pendingResume);
+    }
   }
 });
 </script>
