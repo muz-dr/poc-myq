@@ -16,6 +16,77 @@ export const STATES = [
   "WP Labuan"
 ];
 
+export const STATE_COORDS = {
+  "Perlis": [6.4449, 100.2048],
+  "Kedah": [6.1184, 100.3685],
+  "Pulau Pinang": [5.4141, 100.3288],
+  "Perak": [4.5975, 101.0901],
+  "Selangor": [3.0738, 101.5183],
+  "WP Kuala Lumpur & Putrajaya": [3.1390, 101.6869],
+  "Negeri Sembilan": [2.7258, 101.9424],
+  "Melaka": [2.1896, 102.2501],
+  "Johor": [1.4927, 103.7414],
+  "Pahang": [3.8126, 103.3256],
+  "Terengganu": [5.3117, 103.1324],
+  "Kelantan": [6.1254, 102.2381],
+  "Sabah": [5.9788, 116.0753],
+  "WP Labuan": [5.2831, 115.2308],
+  "Sarawak": [1.5533, 110.3592]
+};
+
+export const HOSPITAL_COORDS = {
+  HKL: [3.1714, 101.7016],
+  HPJ: [2.9293, 101.6743],
+  HRC: [3.1008, 101.7279],
+  IPR: [3.1725, 101.7002],
+  IKN: [2.9275, 101.6758],
+  HTA: [3.1731, 101.7034],
+  PDN: [3.1748, 101.7082],
+  HTF: [6.4408, 100.1912],
+  "HSB-AS": [6.1489, 100.4063],
+  HSAH: [5.6695, 100.5177],
+  HKUL: [5.3941, 100.5732],
+  HSM: [6.3264, 99.7985],
+  HPP: [5.4172, 100.3114],
+  HSJ: [5.3945, 100.4083],
+  HRPB: [4.6038, 101.0906],
+  HTPG: [4.8530, 100.7376],
+  HSMJ: [4.1859, 100.6612],
+  HTI: [4.0063, 101.0401],
+  HTAR: [3.0197, 101.4401],
+  HSIS: [2.9765, 101.7200],
+  HSLY: [3.2423, 101.6462],
+  HAMP: [3.1282, 101.7634],
+  "HSA-S": [3.0713, 101.4897],
+  HSB: [3.2199, 101.5831],
+  HTPN: [2.9930, 101.7927],
+  HCYJ: [2.9213, 101.6559],
+  HTJ: [2.7087, 101.9442],
+  HTAN: [2.7393, 102.2486],
+  HM: [2.2173, 102.2614],
+  HSAJB: [1.4586, 103.7458],
+  HSI: [1.5467, 103.7908],
+  HSNI: [1.8384, 102.9410],
+  HEBHK: [2.0211, 103.3563],
+  HPSF: [2.0574, 102.5743],
+  HTAA: [3.8007, 103.3212],
+  HoSHAS: [3.4557, 102.4534],
+  HSNZ: [5.3249, 103.1516],
+  HKMN: [4.2332, 103.4216],
+  HRPZII: [6.1246, 102.2458],
+  HSIP: [5.5152, 102.2121],
+  HQE: [5.9585, 116.0736],
+  HQE2: [5.9565, 116.0897],
+  HWKKS: [6.0063, 116.1206],
+  HTW: [4.2484, 117.8935],
+  HDOK: [5.8471, 118.1008],
+  HUS: [1.5439, 110.3396],
+  HSIBU: [2.2994, 111.8861],
+  HMIRI: [4.3746, 113.9977],
+  HBTU: [3.2089, 113.0695],
+  HLAB: [5.2917, 115.2392]
+};
+
 export const STATE_ZONES = {
   "Perlis": "Northern Zone Hospital",
   "Kedah": "Northern Zone Hospital",
@@ -60,11 +131,45 @@ export const FACILITY_TYPES = [
   "Private Hospital"
 ];
 
+export const KPI_FACILITY_TYPES = [
+  "Type 1",
+  "Type 2",
+  "Type 3",
+  "Type 4",
+  "Type 5",
+  "Standalone",
+  "Unassigned"
+];
+
+export function inferKpiFacilityType(type) {
+  if (type === "State Hospital") return "Type 1";
+  if (type === "Major Specialist Hospital") return "Type 2";
+  if (type === "Minor Specialist Hospital") return "Type 3";
+  if (type === "Non-Specialist Hospital") return "Type 4";
+  if (type === "Special Medical Institution") return "Type 5";
+  if (type === "Health Clinic (KK)" || type === "Dental Clinic (KP)") return "Standalone";
+  return "Unassigned";
+}
+
+export const DIRECT_HQ_FACILITIES = [
+  "Hospital Kuala Lumpur",
+  "Institut Kanser Negara",
+  "Pusat Darah Negara"
+];
+
+export const DEFAULT_SYSTEM_SETTINGS = {
+  registrationOpen: true,
+  maintenanceMode: false,
+  serviceMenuEnabled: true,
+  directHqFacilities: [...DIRECT_HQ_FACILITIES]
+};
+
 export const INITIATIVES = [
   "IR 3.0 & RCA²",
   "MDRO 2.0 Surveillance",
+  "MyMedical KPI (HPIA & CliSQi)",
+  "Woundcare Registry",
   "MyPSQ Patient Satisfaction",
-  "HPIA & CLISQI",
   "OSH & NADOPOD",
   "Primary Care Quality",
   "Oral Health Quality",
@@ -80,7 +185,8 @@ export const DEFAULT_WORKFLOWS = {
     primaryCareStages: ["FACILITY_APPROVER", "PKD", "JKN", "HQ", "COMMITTEE"],
     slaDays: 5,
     requireCommitteeOnSevere: true,
-    allowSkipPkdForHospital: true
+    allowSkipPkdForHospital: true,
+    directHqFacilities: [...DIRECT_HQ_FACILITIES]
   },
   RCA: {
     moduleId: "RCA",
@@ -89,7 +195,8 @@ export const DEFAULT_WORKFLOWS = {
     primaryCareStages: ["FACILITY_APPROVER", "PKD", "JKN", "HQ", "COMMITTEE"],
     slaDays: 45,
     requireStrongAction: true,
-    allowSkipPkdForHospital: true
+    allowSkipPkdForHospital: true,
+    directHqFacilities: [...DIRECT_HQ_FACILITIES]
   },
   MDRO: {
     moduleId: "MDRO",
@@ -98,7 +205,26 @@ export const DEFAULT_WORKFLOWS = {
     primaryCareStages: ["FACILITY_APPROVER", "PKD", "JKN", "HQ"],
     slaDays: 10,
     requireStrongAction: false,
-    allowSkipPkdForHospital: true
+    allowSkipPkdForHospital: true,
+    directHqFacilities: [...DIRECT_HQ_FACILITIES]
+  },
+  KPI: {
+    moduleId: "KPI",
+    label: "National KPI (HPIA & CliSQi)",
+    hospitalStages: ["FACILITY_APPROVER", "JKN", "HQ"],
+    primaryCareStages: ["FACILITY_APPROVER", "PKD", "JKN", "HQ"],
+    slaDays: 14,
+    allowSkipPkdForHospital: true,
+    directHqFacilities: [...DIRECT_HQ_FACILITIES]
+  },
+  WOUNDCARE: {
+    moduleId: "WOUNDCARE",
+    label: "KKM Woundcare Registry",
+    hospitalStages: ["FACILITY_APPROVER", "JKN", "HQ"],
+    primaryCareStages: ["FACILITY_APPROVER", "PKD", "JKN", "HQ"],
+    slaDays: 14,
+    allowSkipPkdForHospital: true,
+    directHqFacilities: [...DIRECT_HQ_FACILITIES]
   },
   CUSTOM: {
     moduleId: "CUSTOM",
@@ -106,7 +232,8 @@ export const DEFAULT_WORKFLOWS = {
     hospitalStages: ["FACILITY_APPROVER", "JKN", "HQ"],
     primaryCareStages: ["FACILITY_APPROVER", "PKD", "JKN", "HQ"],
     slaDays: 14,
-    allowSkipPkdForHospital: true
+    allowSkipPkdForHospital: true,
+    directHqFacilities: [...DIRECT_HQ_FACILITIES]
   },
   PUBLIC: {
     moduleId: "PUBLIC",
@@ -114,9 +241,88 @@ export const DEFAULT_WORKFLOWS = {
     hospitalStages: ["FACILITY_APPROVER", "JKN", "HQ"],
     primaryCareStages: ["FACILITY_APPROVER", "PKD", "JKN", "HQ"],
     slaDays: 7,
-    allowSkipPkdForHospital: true
+    allowSkipPkdForHospital: true,
+    directHqFacilities: [...DIRECT_HQ_FACILITIES]
   }
 };
+
+export const DEFAULT_SURVEILLANCE_CATALOG = [
+  {
+    id: "mod-ir",
+    moduleKey: "IR",
+    name: "Incident Reporting (IR 3.0)",
+    shortName: "IR 3.0",
+    subtitle: "Patient safety incident capture, digital sign-off & RCA² linkage",
+    category: "Patient Safety",
+    kind: "BUILTIN",
+    applicablePrograms: ["ALL"],
+    program: "ALL",
+    order: 10,
+    active: true,
+    icon: "shield",
+    color: "crimson"
+  },
+  {
+    id: "mod-rca",
+    moduleKey: "RCA",
+    name: "Root Cause Analysis (RCA²)",
+    shortName: "RCA²",
+    subtitle: "London Protocol Fishbone, 5 Rules of Causation & Action Plans",
+    category: "Patient Safety",
+    kind: "BUILTIN",
+    applicablePrograms: ["ALL"],
+    program: "ALL",
+    order: 20,
+    active: true,
+    icon: "git",
+    color: "brass"
+  },
+  {
+    id: "mod-mdro",
+    moduleKey: "MDRO",
+    name: "MDRO 2.0 Surveillance",
+    shortName: "MDRO 2.0",
+    subtitle: "Active laboratory surveillance, Rapid Grid, Clusters & HA-BSI",
+    category: "Infection Control",
+    kind: "BUILTIN",
+    applicablePrograms: ["Medical Programme"],
+    program: "Medical Programme",
+    order: 30,
+    active: true,
+    icon: "bio",
+    color: "accent"
+  },
+  {
+    id: "mod-kpi",
+    moduleKey: "KPI",
+    name: "MyMedical KPI (HPIA & CliSQi)",
+    shortName: "National KPI",
+    subtitle: "HPIA/CliSQi & Programme KPIs, Report Card Benchmarking & PVF",
+    category: "Performance & KPI",
+    kind: "BUILTIN",
+    applicablePrograms: ["ALL"],
+    program: "ALL",
+    order: 40,
+    active: true,
+    icon: "kpi",
+    color: "emerald"
+  },
+  {
+    id: "mod-woundcare",
+    moduleKey: "WOUNDCARE",
+    name: "KKM Woundcare Registry",
+    shortName: "Woundcare",
+    subtitle: "Longitudinal wound episodes, follow-ups, Rapid Grid & PER reports",
+    category: "Clinical Registries",
+    kind: "BUILTIN",
+    applicablePrograms: ["Medical Programme", "Public Health Programme"],
+    program: "ALL",
+    order: 50,
+    active: true,
+    icon: "pulse",
+    color: "violet"
+  }
+];
 
 const RAW_HOSPITALS = [
   ["HKL", "Hospital Kuala Lumpur", "State Hospital", "WP Kuala Lumpur & Putrajaya"],
@@ -124,6 +330,7 @@ const RAW_HOSPITALS = [
   ["HRC", "Hospital Rehabilitasi Cheras", "Special Medical Institution", "WP Kuala Lumpur & Putrajaya"],
   ["IPR", "Institut Perubatan Respiratori", "Special Medical Institution", "WP Kuala Lumpur & Putrajaya"],
   ["IKN", "Institut Kanser Negara", "Special Medical Institution", "WP Kuala Lumpur & Putrajaya"],
+  ["PDN", "Pusat Darah Negara", "Special Medical Institution", "WP Kuala Lumpur & Putrajaya"],
   ["HTA", "Hospital Tunku Azizah", "Special Medical Institution", "WP Kuala Lumpur & Putrajaya"],
   ["HTF", "Hospital Tuanku Fauziah, Kangar", "State Hospital", "Perlis"],
   ["HSB-AS", "Hospital Sultanah Bahiyah, Alor Setar", "State Hospital", "Kedah"],
@@ -302,37 +509,60 @@ const RAW_ADMIN_AND_PRIMARY = [
 ];
 
 export const BASE_FACILITIES = [
-  ...RAW_HOSPITALS.map(([code, name, type, state]) => ({
-    id: `fac-${code.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-    code,
-    name,
-    type,
-    state,
-    zone: STATE_ZONES[state] || "Central Zone Hospital",
-    program: "Medical Programme",
-    pkdId: "",
-    active: true,
-    builtIn: true
-  })),
-  ...RAW_ADMIN_AND_PRIMARY.map(([code, name, type, state, program, pkdId]) => ({
-    id: `fac-${code.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-    code,
-    name,
-    type,
-    state,
-    zone: STATE_ZONES[state] || "Central Zone Hospital",
-    program: program || "Public Health Programme",
-    pkdId: pkdId || "",
-    active: true,
-    builtIn: true
-  }))
+  ...RAW_HOSPITALS.map(([code, name, type, state]) => {
+    const coords = HOSPITAL_COORDS[code] || STATE_COORDS[state] || [3.139, 101.6869];
+    return {
+      id: `fac-${code.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      code,
+      name,
+      type,
+      kpiType: inferKpiFacilityType(type),
+      state,
+      zone: STATE_ZONES[state] || "Central Zone Hospital",
+      program: "Medical Programme",
+      pkdId: "",
+      lat: coords[0],
+      lng: coords[1],
+      active: true,
+      builtIn: true
+    };
+  }),
+  ...RAW_ADMIN_AND_PRIMARY.map(([code, name, type, state, program, pkdId]) => {
+    const coords = HOSPITAL_COORDS[code] || STATE_COORDS[state] || [3.139, 101.6869];
+    return {
+      id: `fac-${code.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      code,
+      name,
+      type,
+      kpiType: inferKpiFacilityType(type),
+      state,
+      zone: STATE_ZONES[state] || "Central Zone Hospital",
+      program: program || "Public Health Programme",
+      pkdId: pkdId || "",
+      lat: coords[0],
+      lng: coords[1],
+      active: true,
+      builtIn: true
+    };
+  })
 ];
 
 export function mergeFacilities(customList = []) {
   const map = new Map();
   BASE_FACILITIES.forEach((f) => map.set(f.id, f));
   (customList || []).forEach((f) => {
-    if (f && f.id) map.set(f.id, { ...f, builtIn: !!map.get(f.id)?.builtIn });
+    if (f && f.id) {
+      const base = map.get(f.id);
+      const stateCoords = STATE_COORDS[f.state] || [3.139, 101.6869];
+      map.set(f.id, {
+        ...(base || {}),
+        ...f,
+        kpiType: f.kpiType || base?.kpiType || inferKpiFacilityType(f.type || base?.type),
+        lat: Number.isFinite(Number(f.lat)) ? Number(f.lat) : (base?.lat ?? stateCoords[0]),
+        lng: Number.isFinite(Number(f.lng)) ? Number(f.lng) : (base?.lng ?? stateCoords[1]),
+        builtIn: !!base?.builtIn
+      });
+    }
   });
   return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -416,6 +646,118 @@ export const IR_DATA = {
     "Assistant Medical Officer",
     "Others"
   ]
+};
+
+export const IR_PROGRAM_PRESETS = {
+  "Public Health Programme": {
+    departments: [
+      { key: "opd", label: "Outpatient (OPD)" },
+      { key: "mch", label: "Maternal & Child Health (MCH)" },
+      { key: "immunization", label: "Immunization / Cold Chain" },
+      { key: "emergency", label: "Clinic Emergency / Resuscitation" },
+      { key: "lab", label: "Clinic Pathology / Lab" },
+      { key: "pharmacy", label: "Clinic Pharmacy" },
+      { key: "radiology", label: "Primary Care Imaging" },
+      { key: "rehab", label: "Physiotherapy / OT" },
+      { key: "cdc", label: "CDC / Vector / Outbreak Unit" },
+      { key: "env", label: "Environmental Health (PKD)" },
+      { key: "ambulance", label: "Pre-Hospital / Ambulance" },
+      { key: "others", label: "Others" }
+    ],
+    categories: [
+      { key: "i", num: "i.", label: "Wrong procedure / wrong patient identification in clinic" },
+      { key: "ii", num: "ii.", label: "Vaccination / immunization error or cold-chain breach" },
+      { key: "iii", num: "iii.", label: "Laboratory specimen mislabelling / delayed critical result" },
+      { key: "iv", num: "iv.", label: "Medication prescribing or dispensing error (MERS)" },
+      { key: "v", num: "v.", label: "Patient fall in clinic / waiting area" },
+      { key: "vi", num: "vi.", label: "Antenatal / obstetric / postnatal safety incident" },
+      { key: "vii", num: "vii.", label: "Adverse outcome of minor clinic procedure" },
+      { key: "viii", num: "viii.", label: "Ambulance referral / inter-facility transfer delay or incident" },
+      { key: "ix", num: "ix.", label: "Needle-stick / sharp injury / infection control breach" },
+      { key: "x", num: "x.", label: "Patient self-harm / psychiatric crisis in clinic" },
+      { key: "xi", num: "xi.", label: "Confidentiality / medical record mix-up" },
+      { key: "xii", num: "xii.", label: "Assault / aggression towards patient or staff" },
+      { key: "xiii", num: "xiii.", label: "Fire, equipment failure, or facility utility hazard" },
+      { key: "xiv", num: "xiv.", label: "Other primary care / public health incident" }
+    ],
+    designations: [
+      "Family Medicine Specialist (FMS)",
+      "Medical Officer",
+      "Assistant Medical Officer (PPP)",
+      "Staff Nurse / Jururawat Kesihatan",
+      "Community Nurse (JM)",
+      "Pharmacist",
+      "Assistant Environmental Health Officer (PPKP)",
+      "Medical Lab Technologist (JTMP)",
+      "Others"
+    ],
+    patientTypes: ["Outpatient", "MCH / Antenatal", "Home Visit", "Clinic Emergency", "Community Screening", "Others"]
+  },
+  "Oral Health Programme": {
+    departments: [
+      { key: "primary_dental", label: "Primary Dental Clinic (KP)" },
+      { key: "omfs", label: "Oral & Maxillofacial Surgery" },
+      { key: "paed_dental", label: "Paediatric Dentistry" },
+      { key: "ortho_dental", label: "Orthodontics" },
+      { key: "perio", label: "Periodontics" },
+      { key: "restorative", label: "Restorative / Endodontics" },
+      { key: "school_dental", label: "School Dental Service" },
+      { key: "mobile_dental", label: "Mobile Dental Clinic" },
+      { key: "cssd_dental", label: "Sterilization / Autoclave Room" },
+      { key: "others", label: "Others" }
+    ],
+    categories: [
+      { key: "i", num: "i.", label: "Wrong tooth extraction or wrong-site dental procedure" },
+      { key: "ii", num: "ii.", label: "Accidental ingestion / aspiration of dental instrument or material" },
+      { key: "iii", num: "iii.", label: "Soft tissue / chemical / thermal burn during dental treatment" },
+      { key: "iv", num: "iv.", label: "Medication / local anaesthesia adverse event or overdose" },
+      { key: "v", num: "v.", label: "Patient fall or syncope in dental clinic" },
+      { key: "vi", num: "vi.", label: "Instrument fracture / retained root or foreign body" },
+      { key: "vii", num: "vii.", label: "Post-extraction haemorrhage or procedure complication" },
+      { key: "viii", num: "viii.", label: "Sterilization / autoclave failure or IPC breach" },
+      { key: "ix", num: "ix.", label: "Dental radiograph / radiation safety incident" },
+      { key: "xiv", num: "xiv.", label: "Other oral health safety incident" }
+    ],
+    designations: [
+      "Dental Specialist",
+      "Dental Officer (Pegawai Pergigian)",
+      "Dental Therapist (Juruterapi Pergigian)",
+      "Dental Technologist",
+      "Dental Surgery Assistant (PPP)",
+      "Others"
+    ],
+    patientTypes: ["Outpatient", "School Student", "Day Care", "Inpatient Referral", "Others"]
+  },
+  "Pharmaceutical Services Programme": {
+    departments: [
+      { key: "opd_pharm", label: "Outpatient Pharmacy" },
+      { key: "ip_pharm", label: "Inpatient Pharmacy" },
+      { key: "ward_pharm", label: "Clinical / Ward Pharmacy" },
+      { key: "cdr", label: "CDR / Sterile IV Admixture" },
+      { key: "tpn", label: "TPN / Galenic Production" },
+      { key: "store", label: "Medical Store / Cold Chain" },
+      { key: "enforcement", label: "Pharmacy Enforcement" },
+      { key: "others", label: "Others" }
+    ],
+    categories: [
+      { key: "iv", num: "iv.", label: "Medication error — Prescribing / Transcribing (MERS)" },
+      { key: "i", num: "i.", label: "Medication error — Dispensing wrong drug / dose / patient" },
+      { key: "ii", num: "ii.", label: "Medication error — Preparation / Compounding / CDR" },
+      { key: "iii", num: "iii.", label: "Look-Alike Sound-Alike (LASA) / High-Alert Medication incident" },
+      { key: "vii", num: "vii.", label: "Adverse Drug Reaction (ADR) / Product quality defect" },
+      { key: "xiii", num: "xiii.", label: "Cold-chain excursion / controlled substance discrepancy" },
+      { key: "xiv", num: "xiv.", label: "Other pharmaceutical safety incident" }
+    ],
+    designations: [
+      "Pharmacist",
+      "Provisionally Registered Pharmacist (PRP)",
+      "Assistant Pharmacist (PPF)",
+      "Medical Officer",
+      "Nurse",
+      "Others"
+    ],
+    patientTypes: ["Outpatient", "Inpatient", "Day Care", "Drive-Thru / VAS", "Others"]
+  }
 };
 
 export const RCA_DATA = {
@@ -608,6 +950,386 @@ export const MDRO_DATA = {
   OUTCOMES: ["Alive", "Dead", "NA"],
   MONTHS: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 };
+
+export const KPI_DATA = {
+  PERIODS: ["1st Half", "Yearly"],
+  PROGRAM_TYPES: ["HPIA", "CliSQi", "Public Health KPI", "Oral Health KPI", "Pharmacy KPI", "Food Safety KPI"],
+  DISCIPLINES: [
+    "HPIA",
+    "HPIA-HRC",
+    "HPIA-IKN",
+    "HPIA-PDN",
+    "HPIA-PSY",
+    "HPIA-Satellite",
+    "Anaesthesiology & Critical Care",
+    "Breast and Endocrine Surgery",
+    "Cardiology",
+    "Cardiothoracic Anaesthesiology",
+    "Cardiothoracic Surgery",
+    "Clinical Radiology",
+    "Colorectal Surgery",
+    "Dermatology",
+    "Emergency Medicine",
+    "Endocrinology",
+    "Forensic Pathology",
+    "Gastroenterology & Hepatology",
+    "General Paediatric",
+    "General Surgery",
+    "Genetic",
+    "Geriatric",
+    "Haematology",
+    "Hepatobiliary Surgery",
+    "Infectious Disease",
+    "Internal Medicine",
+    "Nephrology",
+    "Neurology",
+    "Neurosurgery",
+    "Nuclear Medicine",
+    "Obstetrics and Gynaecology",
+    "Oncology",
+    "Ophthalmology",
+    "Orthopaedic",
+    "Otorhinolaryngology",
+    "Paediatric Cardiology",
+    "Paediatric Surgery",
+    "Palliative Medicine",
+    "Pathology",
+    "Plastic and Reconstructive Surgery",
+    "Psychiatry",
+    "Rehabilitation Medicine",
+    "Respiratory",
+    "Rheumatology",
+    "Sports Medicine",
+    "Transfusion Medicine",
+    "Trauma Surgery",
+    "Upper Gastrointestinal Surgery",
+    "Urology",
+    "Vascular Surgery",
+    "Primary Care (KK)",
+    "Family Health (MCH)",
+    "Disease Control (CDC)",
+    "Oral Health Primary",
+    "Oral Specialist",
+    "Pharmacy Practice",
+    "Food Safety"
+  ],
+  SAMPLE_INDICATORS: [
+    {
+      code: "HPIA-01",
+      programType: "HPIA",
+      program: "Medical Programme",
+      discipline: "HPIA",
+      title: "Percentage of patients with waiting time ≤ 60 minutes to see doctor at Outpatient Department",
+      standard: "≥ 90%",
+      numLabel: "Patients seen within 60 minutes",
+      denLabel: "Total outpatient attendances sampled",
+      formula: "(N/D)*100",
+      target: "90",
+      perfDirection: "Higher",
+      xMin: 0,
+      xMax: 100,
+      indexCap: "Yes",
+      status: "Active",
+      description: "Monitors timely clinical consultation access across MoH hospitals."
+    },
+    {
+      code: "HPIA-08",
+      programType: "HPIA",
+      program: "Medical Programme",
+      discipline: "HPIA",
+      title: "Percentage of unplanned readmission to ward within 48 hours of discharge",
+      standard: "≤ 2.0%",
+      numLabel: "Unplanned readmissions within 48 hours",
+      denLabel: "Total inpatient discharges",
+      formula: "(N/D)*100",
+      target: "2",
+      perfDirection: "Lower",
+      xMin: 0,
+      xMax: 10,
+      indexCap: "Yes",
+      status: "Active",
+      description: "Tracks premature discharge or unresolved acute clinical conditions."
+    },
+    {
+      code: "HPIA-14",
+      programType: "HPIA",
+      program: "Medical Programme",
+      discipline: "HPIA",
+      title: "Average length of stay / turnaround target (Split BOR Target Example)",
+      standard: "≤ 360 min (High BOR) / ≤ 240 min (Standard)",
+      numLabel: "Total cumulative minutes",
+      denLabel: "Total cases evaluated",
+      formula: "N/D",
+      target: "360 | 240",
+      perfDirection: "Lower",
+      xMin: 0,
+      xMax: 600,
+      indexCap: "Yes",
+      status: "Active",
+      description: "Demonstrates split-target selection where facilities pick their applicable benchmark."
+    },
+    {
+      code: "CLISQI-ED01",
+      programType: "CliSQi",
+      program: "Medical Programme",
+      discipline: "Emergency Medicine",
+      title: "Percentage of Red Zone cases seen immediately upon arrival",
+      standard: "≥ 95%",
+      numLabel: "Red Zone cases seen immediately",
+      denLabel: "Total Red Zone attendances",
+      formula: "(N/D)*100",
+      target: "95",
+      perfDirection: "Higher",
+      xMin: 0,
+      xMax: 100,
+      indexCap: "Yes",
+      status: "Active",
+      description: "Core Emergency Medicine resuscitation responsiveness indicator."
+    },
+    {
+      code: "CLISQI-SURG01",
+      programType: "CliSQi",
+      program: "Medical Programme",
+      discipline: "General Surgery",
+      title: "Surgical Site Infection (SSI) rate following clean elective surgery",
+      standard: "≤ 2.0%",
+      numLabel: "Clean elective surgery SSI cases",
+      denLabel: "Total clean elective surgeries",
+      formula: "(N/D)*100",
+      target: "2",
+      perfDirection: "Lower",
+      xMin: 0,
+      xMax: 10,
+      indexCap: "Yes",
+      status: "Active",
+      description: "Monitors perioperative infection prevention compliance."
+    }
+  ]
+};
+
+export const WOUNDCARE_DATA = {
+  VISIT_STATUSES: ["Kes Baru", "Kes Ulangan"],
+  PATIENT_TYPES: ["Outpatient", "Inpatient"],
+  DIABETIC_STATUSES: ["Yes", "No", "Unknown"],
+  DISCIPLINES: [
+    "Orthopaedic",
+    "Surgical",
+    "Medical",
+    "O&G",
+    "Paediatric",
+    "Plastic & Reconstructive",
+    "Vascular Surgery",
+    "Emergency Medicine",
+    "Primary Care (KK)",
+    "Wound Care Unit",
+    "Others"
+  ],
+  WOUND_TYPES: [
+    "Diabetic Foot Ulcer (DFU)",
+    "Pressure Injury (PI)",
+    "Venous Leg Ulcer (VLU)",
+    "Arterial Ulcer",
+    "Surgical Site Wound",
+    "Traumatic Wound",
+    "Burn Wound",
+    "Malignant Wound",
+    "Cellulitis / Abscess",
+    "Others"
+  ],
+  GENERAL_SITES: [
+    "Foot / Toes",
+    "Ankle / Lower Leg",
+    "Thigh / Knee",
+    "Sacrum / Buttock",
+    "Abdomen / Chest",
+    "Back / Flank",
+    "Upper Limb / Hand",
+    "Head / Neck",
+    "Perineum",
+    "Others"
+  ],
+  DURATIONS: ["<1 WEEK", "1-2 WEEKS", "2-4 WEEKS", "4-8 WEEKS", "8-20 WEEKS", ">20 WEEKS"],
+  SOLUTIONS_MODERN: [
+    "Super-Oxidised Solution (Dermacyn/Microdacyn)",
+    "PHMB (Prontosan)",
+    "Octenidine (Octenilin)",
+    "Hypochlorous Acid (HOCl)",
+    "Others"
+  ],
+  SOLUTIONS_CONVENTIONAL: [
+    "Normal Saline 0.9%",
+    "Povidone Iodine",
+    "Chlorhexidine",
+    "Potassium Permanganate",
+    "Hydrogen Peroxide",
+    "Others"
+  ],
+  DRESSINGS_MODERN: [
+    "Hydrofiber (Aquacel / Aquacel Ag)",
+    "Foam Dressing (Allevyn / Mepilex)",
+    "Hydrocolloid (Duoderm)",
+    "Alginate (Kaltostat)",
+    "Hydrogel (Intrasite)",
+    "Silver Dressing (Acticoat / Urgotul Ag)",
+    "Collagen Dressing",
+    "NPWT (VAC)",
+    "Honey Dressing",
+    "Silicone Contact Layer",
+    "Others"
+  ],
+  DRESSINGS_CONVENTIONAL: [
+    "Gauze & Gamgee",
+    "Paraffin Gauze (Bactigras / Jelonet)",
+    "Eusol Dressing",
+    "Dry Dressing",
+    "Melolin / Primapore",
+    "Others"
+  ],
+  OUTCOMES: ["Active", "Healed", "Amputation", "Died", "Defaulted"]
+};
+
+export const DEFAULT_FLAG_RULES = [
+  {
+    id: "rule-ir-severe",
+    name: "Mandatory RCA² (Severe / Death IR)",
+    module: "IR",
+    program: "ALL",
+    priority: 1,
+    active: true,
+    conditions: {
+      logic: "OR",
+      rules: [
+        { field: "outcome", operator: "equals", value: "Severe" },
+        { field: "outcome", operator: "equals", value: "Death" }
+      ]
+    }
+  },
+  {
+    id: "rule-mdro-cre-vre",
+    name: "High-Alert MDRO (CRE / VRE)",
+    module: "MDRO",
+    program: "Medical Programme",
+    priority: 2,
+    active: true,
+    conditions: {
+      logic: "OR",
+      rules: [
+        { field: "organism", operator: "equals", value: "CRE" },
+        { field: "organism", operator: "equals", value: "VRE" }
+      ]
+    }
+  },
+  {
+    id: "rule-mdro-habsi",
+    name: "HA-MDRO Bloodstream Infection (BSI)",
+    module: "MDRO",
+    program: "Medical Programme",
+    priority: 3,
+    active: true,
+    conditions: {
+      logic: "AND",
+      rules: [
+        { field: "infectionType", operator: "equals", value: "BSI" },
+        { field: "hcai", operator: "contains", value: "HA" }
+      ]
+    }
+  },
+  {
+    id: "rule-wound-critical",
+    name: "Woundcare Critical Outcome (Amputation / Death)",
+    module: "WOUNDCARE",
+    program: "ALL",
+    priority: 4,
+    active: true,
+    conditions: {
+      logic: "OR",
+      rules: [
+        { field: "outcome", operator: "equals", value: "Amputation" },
+        { field: "outcome", operator: "equals", value: "Died" }
+      ]
+    }
+  }
+];
+
+export function getDefaultTaxonomy(moduleKey, program = "Medical Programme") {
+  if (moduleKey === "IR") {
+    const preset = IR_PROGRAM_PRESETS[program];
+    return {
+      moduleKey: "IR",
+      program,
+      lists: {
+        departments: (preset?.departments || IR_DATA.DEPARTMENTS).map((d) => ({ ...d, active: true })),
+        categories: (preset?.categories || IR_DATA.CATEGORIES).map((c) => ({ ...c, active: true })),
+        designations: (preset?.designations || IR_DATA.REPORTER_DESIGNATIONS).map((label) => ({ key: label, label, active: true })),
+        patientTypes: (preset?.patientTypes || IR_DATA.PATIENT_TYPES).map((label) => ({ key: label, label, active: true })),
+        immediateActions: IR_DATA.IMMEDIATE_ACTIONS.map((a) => ({ ...a, active: true })),
+        ethnicities: IR_DATA.ETHNICITIES.map((label) => ({ key: label, label, active: true }))
+      },
+      extraFields: []
+    };
+  }
+  if (moduleKey === "RCA") {
+    return {
+      moduleKey: "RCA",
+      program,
+      lists: {
+        categories: RCA_DATA.CF_CATEGORIES.map((c) => ({
+          id: c.id,
+          name: c.name,
+          short: c.short,
+          color: c.color,
+          bg: c.bg,
+          items: c.items.map((label) => ({ label, active: true }))
+        }))
+      },
+      extraFields: []
+    };
+  }
+  if (moduleKey === "MDRO") {
+    return {
+      moduleKey: "MDRO",
+      program,
+      lists: {
+        organisms: MDRO_DATA.ORGANISMS.map((label) => ({ key: label, label, active: true, protected: MDRO_DATA.CORE_ORGANISMS.includes(label) })),
+        departments: MDRO_DATA.DEPARTMENTS.map((label) => ({ key: label, label, active: true })),
+        specimens: MDRO_DATA.SPECIMENS.map((label) => ({ key: label, label, active: true, protected: label === "Blood" })),
+        infectionTypes: MDRO_DATA.INFECTION_TYPES.map((label) => ({ key: label, label, active: true, protected: label === "BSI" })),
+        hcaiStatuses: MDRO_DATA.HCAI_STATUSES.map((label) => ({ key: label, label, active: true, protected: true })),
+        antibioticGroups: MDRO_DATA.ANTIBIOTIC_GROUPS.map((label) => ({ key: label, label, active: true }))
+      },
+      extraFields: []
+    };
+  }
+  if (moduleKey === "WOUNDCARE") {
+    return {
+      moduleKey: "WOUNDCARE",
+      program,
+      lists: {
+        disciplines: WOUNDCARE_DATA.DISCIPLINES.map((label) => ({ key: label, label, active: true })),
+        woundTypes: WOUNDCARE_DATA.WOUND_TYPES.map((label) => ({ key: label, label, active: true })),
+        generalSites: WOUNDCARE_DATA.GENERAL_SITES.map((label) => ({ key: label, label, active: true })),
+        durations: WOUNDCARE_DATA.DURATIONS.map((label) => ({ key: label, label, active: true })),
+        solutionsModern: WOUNDCARE_DATA.SOLUTIONS_MODERN.map((label) => ({ key: label, label, active: true })),
+        solutionsConventional: WOUNDCARE_DATA.SOLUTIONS_CONVENTIONAL.map((label) => ({ key: label, label, active: true })),
+        dressingsModern: WOUNDCARE_DATA.DRESSINGS_MODERN.map((label) => ({ key: label, label, active: true })),
+        dressingsConventional: WOUNDCARE_DATA.DRESSINGS_CONVENTIONAL.map((label) => ({ key: label, label, active: true }))
+      },
+      extraFields: []
+    };
+  }
+  if (moduleKey === "KPI") {
+    return {
+      moduleKey: "KPI",
+      program,
+      lists: {
+        disciplines: KPI_DATA.DISCIPLINES.map((label) => ({ key: label, label, active: true })),
+        programTypes: KPI_DATA.PROGRAM_TYPES.map((label) => ({ key: label, label, active: true }))
+      },
+      extraFields: []
+    };
+  }
+  return { moduleKey, program, lists: {}, extraFields: [] };
+}
 
 export const CLINICAL_SERVICES = [
   "Dermatologi (Dermatology)",
