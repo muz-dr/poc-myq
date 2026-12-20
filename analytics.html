@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Analytics &amp; Dashboard — MyQ-Core | Ministry of Health Malaysia</title>
+<title>Analytics &amp; National Map — MyQ-Core | Ministry of Health Malaysia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="./css/core.css">
@@ -25,23 +27,17 @@
     <main id="page-body" class="page-body">
       <div id="an-loading" class="empty-state" style="padding:4rem 1rem;">
         <div class="spinner"></div>
-        <div style="margin-top:0.75rem;font-weight:600;">Aggregating role-scoped surveillance analytics...</div>
+        <div style="margin-top:0.75rem;font-weight:600;">Aggregating multi-programme surveillance analytics...</div>
       </div>
 
       <div id="an-content" class="hidden" style="display:flex;flex-direction:column;gap:1rem;">
         <div class="page-head" style="margin-bottom:0.25rem;">
           <div>
             <div class="page-eyebrow">Clinical Intelligence &amp; Epidemiology</div>
-            <h1 class="page-title">Analytics &amp; Executive Dashboard</h1>
-            <p class="page-desc">Customizable multi-programme analytics across IR 3.0, RCA², MDRO 2.0, MyPSQ Patient Satisfaction, and Form Engine instruments.</p>
+            <h1 class="page-title">Analytics, National Map &amp; Executive BI</h1>
+            <p class="page-desc">Multi-programme intelligence across IR 3.0, RCA², MDRO 2.0, MyMedical KPI (HPIA/CliSQi), KKM Woundcare Registry, MyPSQ Satisfaction, and CMS Published Forms.</p>
           </div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-            <span id="an-overlay-pill" class="tag tag-brass hidden"></span>
-            <button type="button" id="an-btn-clear-overlay" class="btn btn-danger btn-xs hidden">Clear Local Overlay</button>
-            <label class="btn btn-sm" style="cursor:pointer;">
-              Overlay .ir / .rca / .psbatch
-              <input type="file" id="an-overlay-input" accept=".ir,.rca,.psbatch,.json" multiple class="hidden">
-            </label>
             <button type="button" class="btn btn-primary btn-sm" data-export-mode="pdf">Print Executive PDF</button>
           </div>
         </div>
@@ -77,6 +73,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
           <div class="seg-tabs">
             <button type="button" class="seg-tab active" data-an-tab="overview">Executive Overview</button>
+            <button type="button" class="seg-tab" data-an-tab="map">National Map (MY)</button>
             <button type="button" class="seg-tab" data-an-tab="bi">Self-Service BI</button>
             <button type="button" class="seg-tab" data-an-tab="explorer">Records Explorer</button>
             <button type="button" class="seg-tab" data-an-tab="exports">Exports &amp; Reports</button>
@@ -93,12 +90,79 @@
           <div id="an-widget-grid" class="bi-grid"></div>
         </section>
 
+        <section id="an-pane-map" class="view-pane">
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+            <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.85rem;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+                <div>
+                  <div class="card-title" style="color:var(--accent);">Interactive Malaysia National Surveillance Map</div>
+                  <div class="hint">Click any State bubble or Facility pin to inspect multi-module metrics and filter the entire dashboard.</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                  <select id="an-map-metric" class="inp" style="width:auto;padding:0.32rem 0.6rem;font-size:0.76rem;font-weight:700;">
+                    <option value="ALL">Metric: All Volume</option>
+                    <option value="IR">IR 3.0 Incidents</option>
+                    <option value="SEVERE">Severe / Death IR</option>
+                    <option value="MDRO">MDRO 2.0 Cases</option>
+                    <option value="WOUND">Woundcare Visits</option>
+                    <option value="KPI">Approved KPIs</option>
+                    <option value="MYPSQ">MyPSQ Surveys</option>
+                  </select>
+                  <div class="seg-tabs">
+                    <button type="button" class="seg-tab active" data-map-layer="states">By State (15)</button>
+                    <button type="button" class="seg-tab" data-map-layer="facilities">Facility Pins</button>
+                  </div>
+                  <div class="seg-tabs">
+                    <button type="button" class="seg-tab" data-map-style="esri_street">Street</button>
+                    <button type="button" class="seg-tab" data-map-style="esri_gray">Minimal</button>
+                    <button type="button" class="seg-tab" data-map-style="osm">OSM</button>
+                  </div>
+                  <div style="display:inline-flex;gap:0.25rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs" data-map-zoom="all">All MY</button>
+                    <button type="button" class="btn btn-xs" data-map-zoom="peninsular">Peninsular</button>
+                    <button type="button" class="btn btn-xs" data-map-zoom="klang">Klang Valley</button>
+                    <button type="button" class="btn btn-xs" data-map-zoom="borneo">Sabah &amp; Sarawak</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="myq-map-wrap">
+                <div id="an-malaysia-map" class="myq-map-canvas"></div>
+                <div id="an-map-legend" class="myq-map-legend"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title" style="color:var(--brass);">State-by-State Multi-Programme Surveillance Breakdown</span>
+                <span class="hint" style="margin:0;">Click any state row to filter Analytics Overview</span>
+              </div>
+              <div class="tbl-wrap">
+                <table class="tbl">
+                  <thead>
+                    <tr>
+                      <th>State / Federal Territory</th>
+                      <th class="text-center">IR 3.0 (Severe)</th>
+                      <th class="text-center">MDRO 2.0</th>
+                      <th class="text-center">Woundcare</th>
+                      <th class="text-center">Approved KPIs</th>
+                      <th class="text-center">MyPSQ</th>
+                      <th class="text-right">Total Volume</th>
+                    </tr>
+                  </thead>
+                  <tbody id="an-map-state-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section id="an-pane-bi" class="view-pane">
           <div class="card card-pad" style="display:flex;flex-direction:column;gap:1rem;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:0.75rem;">
               <div>
                 <div class="card-title" style="color:var(--accent);">Self-Service BI Chart Builder</div>
-                <div class="hint">Query any clinical module, MyPSQ public dataset, or published Form Engine instrument and pin charts directly to your Executive Overview.</div>
+                <div class="hint">Query any clinical module (IR, RCA², MDRO, KPI, Woundcare, MyPSQ, or CMS Forms) and pin custom charts directly to your Executive Overview.</div>
               </div>
               <button type="button" id="bi-btn-pin" class="btn btn-brass btn-sm">Pin Chart to Overview</button>
             </div>
@@ -159,22 +223,18 @@
                 <span id="exp-count" class="tag tag-accent">0 Records</span>
               </div>
               <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-                <input type="text" id="exp-search" class="inp" placeholder="Search ref, facility, organism, type..." style="width:14rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                <input type="text" id="exp-search" class="inp" placeholder="Search ref, wound ID, facility, organism..." style="width:14.5rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
                 <select id="exp-mod" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
                   <option value="ALL">All Modules</option>
                   <option value="IR">IR 3.0</option>
                   <option value="RCA">RCA²</option>
                   <option value="MDRO">MDRO 2.0</option>
-                  <option value="CUSTOM">Form Engine</option>
+                  <option value="WOUNDCARE">KKM Woundcare</option>
+                  <option value="CUSTOM">Published CMS Forms</option>
                 </select>
-                <select id="exp-outcome" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
-                  <option value="">All IR Outcomes</option>
-                  <option value="None">None</option>
-                  <option value="Mild">Mild</option>
-                  <option value="Moderate">Moderate</option>
-                  <option value="Severe">Severe</option>
-                  <option value="Death">Death</option>
-                  <option value="Cannot be determined">Undetermined</option>
+                <select id="exp-flag" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
+                  <option value="ALL">All Priorities</option>
+                  <option value="FLAGGED">Priority Flagged Only</option>
                 </select>
                 <button type="button" class="btn btn-sm" data-export-mode="explorer_csv">Export Filtered CSV</button>
               </div>
@@ -187,8 +247,8 @@
                     <th>Ref No.</th>
                     <th>Date</th>
                     <th>Facility &amp; State</th>
-                    <th>Details</th>
-                    <th>IR–RCA Link</th>
+                    <th>Clinical Summary</th>
+                    <th>Programme</th>
                     <th>Stage</th>
                     <th class="text-right">Action</th>
                   </tr>
@@ -202,23 +262,25 @@
         <section id="an-pane-exports" class="view-pane">
           <div class="form-grid cols-2" style="gap:1rem;">
             <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.75rem;">
-              <div class="card-title" style="color:var(--crimson);">Patient Safety (IR 3.0 &amp; RCA²) Exports</div>
-              <p class="hint" style="margin:0;">All exports mask patient identifiers automatically and log the export event in the immutable audit ledger.</p>
+              <div class="card-title" style="color:var(--crimson);">Patient Safety &amp; Infection Control Exports</div>
+              <p class="hint" style="margin:0;">All exports mask patient identifiers automatically, prevent CSV macro injection, and log the export in the immutable audit ledger.</p>
               <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
                 <button type="button" class="btn btn-sm" data-export-mode="ir_csv">IR 3.0 Summary (.csv)</button>
                 <button type="button" class="btn btn-sm" data-export-mode="rca_csv">RCA² Summary (.csv)</button>
-                <button type="button" class="btn btn-sm" data-export-mode="rca_actions_csv">RCA² Action Plans Long (.csv)</button>
-                <button type="button" class="btn btn-brass btn-sm" data-export-mode="psbatch">Consolidated Batch (.psbatch)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="rca_actions_csv">RCA² Action Plans (.csv)</button>
+                <button type="button" class="btn btn-ok btn-sm" data-export-mode="mdro_xlsx">MDRO Full Workbook (.xlsx)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="mdro_core_xlsx">MDRO Core Summary (.xlsx)</button>
               </div>
             </div>
 
             <div class="card card-pad" style="display:flex;flex-direction:column;gap:0.75rem;">
-              <div class="card-title" style="color:var(--accent);">MDRO 2.0, MyPSQ &amp; Executive Reports</div>
-              <p class="hint" style="margin:0;">Exports honor your active State, Facility, and Date Range filters above.</p>
+              <div class="card-title" style="color:var(--emerald);">KPI, Woundcare, MyPSQ &amp; Executive Reports</div>
+              <p class="hint" style="margin:0;">Exports honor your active Programme, State, Facility, and Date Range filters above.</p>
               <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-                <button type="button" class="btn btn-ok btn-sm" data-export-mode="mdro_xlsx">MDRO Multi-Sheet Workbook (.xlsx)</button>
-                <button type="button" class="btn btn-sm" data-export-mode="mypsq_csv">MyPSQ Survey Responses (.csv)</button>
-                <button type="button" class="btn btn-sm" data-export-mode="explorer_csv">Filtered Explorer Table (.csv)</button>
+                <button type="button" class="btn btn-ok btn-sm" data-export-mode="kpi_xlsx">MyMedical KPI Entries (.xlsx)</button>
+                <button type="button" class="btn btn-ok btn-sm" data-export-mode="wound_per_xlsx">Woundcare PER.1 &amp; PER.2 (.xlsx)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="mypsq_csv">MyPSQ Responses (.csv)</button>
+                <button type="button" class="btn btn-sm" data-export-mode="explorer_csv">Filtered Explorer (.csv)</button>
                 <button type="button" class="btn btn-primary btn-sm" data-export-mode="pdf">A4 Executive Report (PDF)</button>
               </div>
             </div>
@@ -248,8 +310,8 @@ import { initAnalytics } from "./js/module-analytics.js";
 requireAuth({
   minRank: 1,
   pageKey: "analytics",
-  pageTitle: "Analytics & Executive Dashboard",
-  pageSubtitle: "Customizable Multi-Programme BI · Ministry of Health Malaysia",
+  pageTitle: "Analytics, National Map & BI",
+  pageSubtitle: "Multi-Programme Intelligence · Ministry of Health Malaysia",
   onReady: async (profile) => {
     await initAnalytics(profile);
   }
