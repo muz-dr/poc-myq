@@ -1,10 +1,21 @@
 import {
   createRecord,
   updateRecord,
+  deleteRecord,
+  batchSubmitDrafts,
+  unlockRecord,
   resolveStagesForFacility,
   logPiiReveal,
-  listWorkflows
+  listWorkflows,
+  getTaxonomy
 } from "../api/db.js";
+import {
+  isOnline,
+  saveDeviceDraft,
+  getDeviceDraft,
+  deleteDeviceDraft,
+  queueOfflineAction
+} from "../api/offline.js";
 import {
   esc,
   sanitizeText,
@@ -12,14 +23,13 @@ import {
   decryptPIIFields,
   getMaskedField,
   canViewUnmaskedPII,
+  canEditRecord,
+  canDeleteRecord,
   getCurrentStage,
   TIER_LABEL,
+  LIFECYCLE_LABEL,
   hashRcaRowPassword
 } from "../api/security.js";
-import {
-  parseLegacyUpload,
-  exportRecordAsLegacyFile
-} from "../api/integrations.js";
 import {
   STATES,
   IR_DATA,
@@ -27,18 +37,23 @@ import {
 } from "./master-data.js";
 import {
   showToast,
+  showConfirm,
   openModal,
   closeModal,
   createSignaturePad,
   printHtmlSheet,
   buildOfficialPrintHeader,
-  formatDateTime
+  formatDateTime,
+  getActiveProgramFilter,
+  refreshOfflineBar
 } from "./auth-guard.js";
 
 const RCA_PII_DEFS = [{ key: "patientRN", kind: "id" }];
 
 let ctx = null;
 let activeRecord = null;
+let activeDeviceDraftId = null;
+let activeTaxonomy = null;
 let activePiiRevealed = false;
 let revealedPatientRn = "";
 let inheritedEncryptedRn = null;
@@ -48,6 +63,8 @@ let seqCounter = 0;
 let causCounter = 0;
 let actCounter = 0;
 let lockTargetRowId = null;
+let quickFilter = "ALL";
+const selectedDraftIds = new Set();
 
 let rcaState = {
   stage: 0,
@@ -80,37 +97,74 @@ function getScopedFacilities() {
   return own.length ? own : all;
 }
 
+function resolveActiveProgram(explicitProgram = "") {
+  if (explicitProgram && explicitProgram !== "ALL") return explicitProgram;
+  if (activeRecord?.program && activeRecord.program !== "ALL") return activeRecord.program;
+  const facId = gv("rca-facility");
+  const facObj = (ctx?.facilities || []).find((f) => f.id === facId);
+  const topProg = getActiveProgramFilter();
+  if (topProg && topProg !== "ALL") return topProg;
+  return facObj?.program || ctx?.user?.program || "Medical Programme";
+}
+
+function getActiveCategories() {
+  const src = activeTaxonomy?.lists?.categories;
+  if (!Array.isArray(src) || !src.length) {
+    return RCA_DATA.CF_CATEGORIES.map((c) => ({
+      ...c,
+      items: c.items.map((label) => ({ label, active: true }))
+    }));
+  }
+  return RCA_DATA.CF_CATEGORIES.map((defCat) => {
+    const match = src.find((c) => Number(c.id) === Number(defCat.id));
+    if (!match) {
+      return { ...defCat, items: defCat.items.map((label) => ({ label, active: true })) };
+    }
+    const normItems = (Array.isArray(match.items) ? match.items : defCat.items)
+      .map((it) => (typeof it === "string" ? { label: it, active: true } : { label: it.label || "", active: it.active !== false }))
+      .filter((it) => it.label && it.active !== false);
+    return {
+      ...defCat,
+      name: match.name || defCat.name,
+      short: match.short || defCat.short,
+      color: match.color || defCat.color,
+      bg: match.bg || defCat.bg,
+      items: normItems
+    };
+  });
+}
+
 function buildShellHtml() {
   return `
     <div class="page-head">
       <div>
         <div class="page-eyebrow" style="color:var(--brass);">Patient Safety · London Protocol Investigation</div>
         <h1 class="page-title">Root Cause Analysis &amp; Action (RCA²)</h1>
-        <p class="page-desc">Structured systemic investigation with live Fishbone Diagram, 5 Rules of Causation, Action Plan hierarchy enforcement, and SHA-256 progress locks.</p>
+        <p class="page-desc">Structured systemic investigation with editable CMS London Protocol factors, progressive cloud &amp; offline drafts, live Fishbone Diagram, 5 Rules of Causation, and SHA-256 progress locks.</p>
       </div>
       <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
         <div class="seg-tabs">
           <button type="button" class="seg-tab active" data-rca-tab="list">RCA² Register</button>
           <button type="button" class="seg-tab" data-rca-tab="form">+ New RCA² Report</button>
         </div>
-        <label class="btn btn-sm" style="cursor:pointer;">
-          Import .rca / .ir
-          <input type="file" id="rca-import-input" accept=".rca,.ir,.json" class="hidden">
-        </label>
       </div>
     </div>
 
-    <div id="rca-pane-list" class="view-pane active">
+    <div id="rca-pane-list" class="view-pane active" style="display:flex;flex-direction:column;gap:0.9rem;">
+      <div id="rca-summary-strip" class="kpi-grid"></div>
+
       <div class="card">
         <div class="card-header">
           <span class="card-title" style="color:var(--brass);">RCA² Investigation Register</span>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <input type="text" id="rca-search" class="inp" placeholder="Search RCA ref, IR ref, facility..." style="width:14rem;padding:0.34rem 0.6rem;font-size:0.78rem;">
             <select id="rca-filter-status" class="inp" style="width:auto;padding:0.34rem 0.6rem;font-size:0.78rem;">
-              <option value="">All Statuses</option>
+              <option value="">All Lifecycle States</option>
+              <option value="DRAFT">Draft (Editable)</option>
+              <option value="REJECTED">Returned</option>
+              <option value="UNLOCKED">Unlocked</option>
               <option value="ACTIVE">In Review</option>
               <option value="FINAL">Finalized</option>
-              <option value="REJECTED">Returned</option>
             </select>
           </div>
         </div>
@@ -118,6 +172,7 @@ function buildShellHtml() {
           <table class="tbl">
             <thead>
               <tr>
+                <th style="width:2.2rem;" class="text-center"><input type="checkbox" id="rca-chk-all" title="Select editable drafts"></th>
                 <th>RCA Ref No.</th>
                 <th>Linked IR Ref</th>
                 <th>Facility &amp; State</th>
@@ -131,28 +186,43 @@ function buildShellHtml() {
           </table>
         </div>
       </div>
+
+      <div id="rca-batch-bar" class="batch-bar hidden">
+        <div style="font-size:0.82rem;font-weight:700;"><span id="rca-batch-count">0</span> editable RCA² draft(s) selected</div>
+        <div style="display:flex;gap:0.45rem;">
+          <button type="button" id="rca-btn-batch-clear" class="btn btn-sm">Clear</button>
+          <button type="button" id="rca-btn-batch-submit" class="btn btn-ok btn-sm">Submit Selected to Approval Queue</button>
+        </div>
+      </div>
     </div>
 
     <div id="rca-pane-form" class="view-pane">
       <div id="rca-form-root" style="display:flex;flex-direction:column;gap:0.85rem;">
         <div class="card card-pad" style="border-top:3px solid var(--brass);display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
           <div>
-            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
               <span class="tag tag-brass">CONFIDENTIAL · RCA² REPORT</span>
               <span id="rca-mode-tag" class="tag tag-accent">New Investigation</span>
+              <span id="rca-prog-tag" class="tag tag-violet">Medical Programme</span>
               <span class="font-mono" style="font-size:0.78rem;font-weight:700;color:var(--brass);" id="rca-hdr-ref">Ref: —</span>
               <span class="font-mono" style="font-size:0.76rem;color:var(--muted);" id="rca-hdr-ir">IR: —</span>
             </div>
             <h2 class="font-display" style="font-size:1.15rem;font-weight:800;margin-top:0.35rem;">Root Cause Analysis &amp; Action Report (RCA²)</h2>
           </div>
           <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-            <button type="button" id="rca-btn-reveal-pii" class="btn btn-brass btn-sm hidden">Reveal Patient RN</button>
+            <button type="button" id="rca-btn-save-device" class="btn btn-sm">Save on Device</button>
+            <button type="button" id="rca-btn-save-draft" class="btn btn-ok btn-sm">Save Cloud Draft</button>
             <button type="button" id="rca-btn-save-progress" class="btn btn-ok btn-sm hidden">Save Action Progress</button>
-            <button type="button" id="rca-btn-export" class="btn btn-sm hidden">Export .rca</button>
+            <button type="button" id="rca-btn-unlock" class="btn btn-brass btn-sm hidden">Unlock for Amendment</button>
+            <button type="button" id="rca-btn-reveal-pii" class="btn btn-brass btn-sm hidden">Reveal Patient RN</button>
+            <button type="button" id="rca-btn-delete" class="btn btn-danger btn-sm hidden">Delete</button>
             <button type="button" id="rca-btn-print" class="btn btn-sm">Print A4 PDF</button>
-            <button type="button" id="rca-btn-reset" class="btn btn-danger btn-sm">New / Reset</button>
+            <button type="button" id="rca-btn-reset" class="btn btn-sm">New / Reset</button>
           </div>
         </div>
+
+        <div id="rca-rejection-banner" class="alert danger hidden"></div>
+        <div id="rca-flag-banner" class="alert warn hidden"></div>
 
         <div class="progress-steps">
           <div class="prog-step active" id="rca-prog-1"><span class="sn">1</span>Cover</div>
@@ -207,6 +277,11 @@ function buildShellHtml() {
             <label class="lbl req" for="rca-incident-type">Incident Type / Category</label>
             <input type="text" id="rca-incident-type" class="inp" placeholder="e.g. Patient fall in the facility; Medication error">
           </div>
+        </div>
+
+        <div id="rca-extra-fields-card" class="card card-pad hidden">
+          <div class="lbl" style="color:var(--violet);margin-bottom:0.6rem;">Programme-Specific Additional Fields (Configured in CMS)</div>
+          <div id="rca-extra-fields-grid" class="form-grid cols-2"></div>
         </div>
 
         <div class="card card-pad" id="rca-card-team">
@@ -280,7 +355,7 @@ function buildShellHtml() {
         </div>
 
         <div class="section-band brass">
-          <h2>Section 8 — Contributing Factors (7 Categories)</h2>
+          <h2>Section 8 — Contributing Factors (CMS Editable London Protocol)</h2>
           <span class="tag tag-brass">STEP 3</span>
         </div>
         <div id="rca-cf-root"></div>
@@ -377,7 +452,7 @@ function buildShellHtml() {
             <div>
               <label class="lbl" style="color:var(--brass);">Reported By — RCA² Team Leader / Coordinator</label>
               <div id="rca-lead-cta">
-                <p class="hint" style="margin-bottom:0.6rem;">Ensure at least one Strong or Intermediate action plan item is recorded before signing.</p>
+                <p class="hint" style="margin-bottom:0.6rem;">Save progressively as a Cloud Draft or offline Device Draft anytime. Ensure at least one Strong or Intermediate action is recorded before signing.</p>
                 <button type="button" id="rca-btn-open-lead-sign" class="btn btn-brass btn-block">Sign &amp; Submit as Team Leader</button>
               </div>
               <div id="rca-lead-sig-display" class="sig-verified hidden">
@@ -488,6 +563,38 @@ function buildShellHtml() {
   `;
 }
 
+async function loadAndRenderTaxonomy(programName) {
+  const prog = resolveActiveProgram(programName);
+  activeTaxonomy = await getTaxonomy("RCA", prog);
+  const tagEl = getEl("rca-prog-tag");
+  if (tagEl) tagEl.textContent = prog;
+
+  buildContributingFactorsUi();
+
+  const extraFields = Array.isArray(activeTaxonomy?.extraFields) ? activeTaxonomy.extraFields : [];
+  const extraCard = getEl("rca-extra-fields-card");
+  const extraGrid = getEl("rca-extra-fields-grid");
+  if (!extraFields.length) {
+    extraCard.classList.add("hidden");
+    extraGrid.innerHTML = "";
+  } else {
+    extraCard.classList.remove("hidden");
+    extraGrid.innerHTML = extraFields.map((ef) => {
+      const k = esc(ef.key);
+      const lbl = esc(ef.label || ef.key);
+      if (ef.type === "select") {
+        const opts = (Array.isArray(ef.options) ? ef.options : String(ef.options || "").split(",")).map((s) => s.trim()).filter(Boolean);
+        return `<div><label class="lbl ${ef.required ? "req" : ""}" for="rca-ef-${k}">${lbl}</label><select id="rca-ef-${k}" class="inp rca-extra-inp" data-ef-key="${k}"><option value="">Select...</option>${opts.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select></div>`;
+      }
+      if (ef.type === "textarea") {
+        return `<div class="span-2"><label class="lbl ${ef.required ? "req" : ""}" for="rca-ef-${k}">${lbl}</label><textarea id="rca-ef-${k}" class="inp rca-extra-inp" data-ef-key="${k}" rows="2"></textarea></div>`;
+      }
+      const itype = ef.type === "number" ? "number" : ef.type === "date" ? "date" : "text";
+      return `<div><label class="lbl ${ef.required ? "req" : ""}" for="rca-ef-${k}">${lbl}</label><input type="${itype}" id="rca-ef-${k}" class="inp rca-extra-inp" data-ef-key="${k}" placeholder="${esc(ef.placeholder || "")}"></div>`;
+    }).join("");
+  }
+}
+
 function populateFacilitySelectors(selectedState = "", selectedFacId = "") {
   const scoped = getScopedFacilities();
   const stateSet = [...new Set(scoped.map((f) => f.state))];
@@ -517,7 +624,8 @@ function filterRcaFacilities(preferredFacId = "") {
 
 function buildContributingFactorsUi() {
   const root = getEl("rca-cf-root");
-  root.innerHTML = RCA_DATA.CF_CATEGORIES.map((cat) => {
+  const cats = getActiveCategories();
+  root.innerHTML = cats.map((cat) => {
     if (cat.id === 7) {
       return `
         <div class="cf-acc" id="rca-cf-cat-7">
@@ -551,11 +659,11 @@ function buildContributingFactorsUi() {
             <textarea id="rca-cf-desc-${cat.id}" class="inp" rows="2" placeholder="Describe ${esc(cat.name.toLowerCase())}s..."></textarea>
           </div>
           <div style="display:flex;flex-direction:column;gap:0.25rem;">
-            ${cat.items.map((label) => `
+            ${cat.items.map((it) => `
               <div class="cf-item-row">
                 <label class="check-opt">
-                  <input type="checkbox" class="rca-cf-cb" data-cat="${cat.id}" data-label="${esc(label)}">
-                  <span>${esc(label)}</span>
+                  <input type="checkbox" class="rca-cf-cb" data-cat="${cat.id}" data-label="${esc(it.label)}">
+                  <span>${esc(it.label)}</span>
                 </label>
                 <div class="cf-item-extra">
                   <textarea class="inp rca-cf-item-desc" rows="2" placeholder="Explain how this factor contributed..."></textarea>
@@ -695,6 +803,7 @@ function shorten(s, max = 24) {
 }
 
 function buildFishboneSvgMarkup(allData, printMode = false) {
+  const cats = getActiveCategories();
   const topCats = [1, 2, 3];
   const botCats = [4, 5, 6, 7];
   const COL_W = 185;
@@ -730,7 +839,7 @@ function buildFishboneSvgMarkup(allData, printMode = false) {
   `;
 
   const drawCat = (catId, idx, side) => {
-    const meta = RCA_DATA.CF_CATEGORIES[catId - 1];
+    const meta = cats[catId - 1] || RCA_DATA.CF_CATEGORIES[catId - 1];
     const items = allData[catId] || [];
     const active = items.length > 0;
     const x1 = spineStart + idx * COL_W + 22;
@@ -769,6 +878,7 @@ function buildFishboneSvgMarkup(allData, printMode = false) {
 function renderFishbone() {
   const svg = getEl("rca-fishbone-svg");
   if (!svg) return;
+  const cats = getActiveCategories();
   const allData = {};
   let totalItems = 0;
   let totalRoots = 0;
@@ -790,7 +900,7 @@ function renderFishbone() {
     chipsEl.innerHTML = `<span class="hint">Select contributing factors in Section 8 below to populate the Fishbone Diagram automatically.</span>`;
     return;
   }
-  const chips = RCA_DATA.CF_CATEGORIES.map((cat) => {
+  const chips = cats.map((cat) => {
     const items = allData[cat.id];
     if (!items.length) return "";
     const roots = items.filter((x) => x.isRoot).length;
@@ -1004,10 +1114,12 @@ function updateSummaryWordCount() {
 
 function applyStageLockUi(stage) {
   const structuralCards = [
-    "rca-card-cover", "rca-card-team", "rca-card-summary", "rca-card-sequence",
-    "rca-card-causation", "rca-card-rc-opt"
+    "rca-card-cover", "rca-extra-fields-card", "rca-card-team", "rca-card-summary",
+    "rca-card-sequence", "rca-card-causation", "rca-card-rc-opt"
   ];
-  const lockStruct = stage >= 2;
+  const editableLifecycle = !activeRecord || canEditRecord(activeRecord, ctx.user);
+  const lockStruct = stage >= 2 && !editableLifecycle;
+
   structuralCards.forEach((id) => {
     const card = getEl(id);
     if (!card) return;
@@ -1029,14 +1141,14 @@ function applyStageLockUi(stage) {
     tr.querySelectorAll(".rca-a-hier,.rca-a-date").forEach((el) => { el.disabled = lockStruct; });
     const delBtn = tr.querySelector(".rca-del-row");
     if (delBtn) delBtn.classList.toggle("hidden", lockStruct);
-    const lockedRow = tr.classList.contains("row-locked");
-    setActionRowLockState(tr, lockedRow);
+    setActionRowLockState(tr, tr.classList.contains("row-locked"));
   });
 
   const leadSig = rcaState.signatures?.lead;
   const verSig = rcaState.signatures?.verify;
+  const lockLead = stage >= 1 && !editableLifecycle;
 
-  if (stage >= 1) {
+  if (lockLead) {
     getEl("rca-lead-cta").classList.add("hidden");
     getEl("rca-lead-sig-display").classList.remove("hidden");
     getEl("rca-lead-sig-info").textContent = leadSig
@@ -1052,12 +1164,15 @@ function applyStageLockUi(stage) {
     getEl("rca-verify-col").classList.remove("hidden");
   } else {
     getEl("rca-lead-cta").classList.remove("hidden");
-    getEl("rca-lead-sig-display").classList.add("hidden");
-    getEl("rca-verify-col").classList.add("hidden");
+    getEl("rca-lead-sig-display").classList.toggle("hidden", !leadSig);
+    if (leadSig) {
+      getEl("rca-lead-sig-info").textContent = `${leadSig.name || ""} · Previously signed ${leadSig.datetime || ""} (Editable)`;
+    }
+    getEl("rca-verify-col").classList.toggle("hidden", stage < 1);
   }
 
   const canVerify = ctx.user.role === "FACILITY_APPROVER" || ctx.user.role === "JKN" || ctx.user.role === "HQ";
-  if (stage >= 2) {
+  if (stage >= 2 && activeRecord?.status !== "UNLOCKED" && activeRecord?.status !== "REJECTED") {
     getEl("rca-verify-cta").classList.add("hidden");
     getEl("rca-verify-sig-display").classList.remove("hidden");
     getEl("rca-verify-sig-info").textContent = verSig
@@ -1075,12 +1190,12 @@ function applyStageLockUi(stage) {
     getEl("rca-verify-sig-display").classList.add("hidden");
   }
 
-  const progTarget = stage >= 2 ? 8 : stage === 1 ? 7 : 1;
+  const progTarget = lockStruct ? 8 : lockLead ? 7 : 1;
   for (let i = 1; i <= 8; i++) {
     const el = getEl(`rca-prog-${i}`);
     if (!el) continue;
     el.classList.remove("active", "done");
-    if (i < progTarget || (stage >= 2 && i === 8)) el.classList.add("done");
+    if (i < progTarget || (lockStruct && i === 8)) el.classList.add("done");
     else if (i === progTarget) el.classList.add("active");
   }
 }
@@ -1148,6 +1263,11 @@ function collectRcaData() {
     rowLocked: tr.classList.contains("row-locked")
   })).filter((r) => r.factor || r.action || r.evidence);
 
+  const extraFields = {};
+  document.querySelectorAll("#rca-extra-fields-grid .rca-extra-inp").forEach((el) => {
+    extraFields[el.dataset.efKey] = sanitizeText(el.value, 1000);
+  });
+
   return {
     hospitalRefNo: sanitizeText(gv("rca-ref-no"), 60),
     irRefNo: sanitizeText(gv("rca-ir-ref"), 60),
@@ -1155,6 +1275,7 @@ function collectRcaData() {
     incidentType: sanitizeText(gv("rca-incident-type"), 240),
     incidentDate: gv("rca-incident-date"),
     rcaStartDate: gv("rca-start-date"),
+    extraFields,
     team: {
       leadName: sanitizeText(gv("rca-team-lead-name"), 140),
       leadDesig: sanitizeText(gv("rca-team-lead-desig"), 140),
@@ -1175,6 +1296,19 @@ function collectRcaData() {
   };
 }
 
+async function prepareEncryptedRcaData(raw) {
+  if (inheritedEncryptedRn && raw.patientRN === getMaskedField(inheritedEncryptedRn, "id")) {
+    return { ...raw, patientRN: inheritedEncryptedRn };
+  }
+  if (activeRecord && !activePiiRevealed) {
+    const prevRn = activeRecord.data?.patientRN;
+    if (prevRn && raw.patientRN === getMaskedField(prevRn, "id")) {
+      return { ...raw, patientRN: prevRn };
+    }
+  }
+  return encryptPIIFields(raw, RCA_PII_DEFS);
+}
+
 function validateBeforeLeadSign() {
   if (!gv("rca-facility")) return "Select Hospital / Facility.";
   if (!gv("rca-ref-no").trim()) return "RCA Reference No. is required.";
@@ -1186,6 +1320,101 @@ function validateBeforeLeadSign() {
     return "Section 11 Action Plan must include at least 1 Strong or Intermediate action before signing.";
   }
   return null;
+}
+
+async function saveRcaDeviceDraft() {
+  const raw = collectRcaData();
+  const saved = await saveDeviceDraft({
+    id: activeDeviceDraftId || undefined,
+    module: "RCA",
+    ref: raw.hospitalRefNo || "RCA-DRAFT",
+    title: `RCA² Draft — ${raw.hospitalRefNo || "New"} (${raw.incidentDate || ""})`,
+    ownerUid: ctx.user.uid,
+    program: resolveActiveProgram(),
+    data: {
+      state: gv("rca-state"),
+      facilityId: gv("rca-facility"),
+      program: resolveActiveProgram(),
+      raw,
+      rowLockHash: rcaState.rowLockHash,
+      signatures: rcaState.signatures
+    }
+  });
+  activeDeviceDraftId = saved.id;
+  await refreshOfflineBar();
+  showToast("RCA² draft saved securely on this device (AES-GCM encrypted).", "ok");
+}
+
+async function saveRcaCloudDraft() {
+  if (!isOnline()) {
+    await saveRcaDeviceDraft();
+    showToast("Offline detected — saved as encrypted Device Draft instead.", "warn");
+    return;
+  }
+  const facId = gv("rca-facility");
+  const facObj = (ctx.facilities || []).find((f) => f.id === facId);
+  if (!facId) return showToast("Select a Facility before saving draft.", "warn");
+
+  const btn = getEl("rca-btn-save-draft");
+  btn.disabled = true;
+  btn.textContent = "Saving...";
+
+  try {
+    const raw = collectRcaData();
+    raw.formStage = 0;
+    const encryptedData = await prepareEncryptedRcaData(raw);
+    const prog = resolveActiveProgram();
+    const refNo = raw.hospitalRefNo || `RCA-DRF-${Date.now().toString().slice(-5)}`;
+
+    if (activeRecord) {
+      activeRecord = await updateRecord(
+        activeRecord.id,
+        {
+          ref: refNo,
+          linkedRef: raw.irRefNo,
+          date: raw.incidentDate || new Date().toISOString().slice(0, 10),
+          data: encryptedData,
+          signatures: rcaState.signatures
+        },
+        ctx.user,
+        "Saved RCA² Progressive Draft",
+        "Updated editable RCA² draft"
+      );
+    } else {
+      const stages = await resolveStagesForFacility("RCA", facObj);
+      activeRecord = await createRecord({
+        module: "RCA",
+        ref: refNo,
+        linkedRef: raw.irRefNo,
+        date: raw.incidentDate || new Date().toISOString().slice(0, 10),
+        state: facObj?.state || gv("rca-state"),
+        pkdId: facObj?.pkdId || "",
+        facilityId: facObj?.id || facId,
+        facilityName: facObj?.name || "",
+        program: prog,
+        stages,
+        stageIdx: 0,
+        status: "DRAFT",
+        data: encryptedData,
+        signatures: rcaState.signatures
+      }, ctx.user);
+    }
+
+    if (activeDeviceDraftId) {
+      await deleteDeviceDraft(activeDeviceDraftId);
+      activeDeviceDraftId = null;
+      await refreshOfflineBar();
+    }
+
+    await ctx.refreshRecords();
+    updateToolbar();
+    showToast(`RCA² ${activeRecord.ref} saved to cloud as editable Draft.`, "ok");
+  } catch (err) {
+    showToast(err?.message || "Failed to save cloud draft.", "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Save Cloud Draft";
+  }
 }
 
 async function submitLeadSignature() {
@@ -1206,14 +1435,8 @@ async function submitLeadSignature() {
     const facObj = (ctx.facilities || []).find((f) => f.id === facId);
     const raw = collectRcaData();
     raw.formStage = 1;
-
-    let encryptedData;
-    if (inheritedEncryptedRn && raw.patientRN === getMaskedField(inheritedEncryptedRn, "id")) {
-      encryptedData = { ...raw, patientRN: inheritedEncryptedRn };
-    } else {
-      encryptedData = await encryptPIIFields(raw, RCA_PII_DEFS);
-    }
-
+    const encryptedData = await prepareEncryptedRcaData(raw);
+    const prog = resolveActiveProgram();
     const stages = await resolveStagesForFacility("RCA", facObj);
     const wfs = await listWorkflows();
     const slaDays = wfs.RCA?.slaDays || 45;
@@ -1227,12 +1450,69 @@ async function submitLeadSignature() {
       datetime: formatDateTime(new Date().toISOString())
     };
 
+    if (!isOnline()) {
+      await queueOfflineAction({
+        kind: activeRecord ? "RECORD_UPDATE" : "RECORD_CREATE",
+        module: "RCA",
+        label: `RCA² ${raw.hospitalRefNo} (${facObj?.name || ""})`,
+        ownerUid: ctx.user.uid,
+        payload: activeRecord
+          ? {
+              recordId: activeRecord.id,
+              patch: {
+                ref: raw.hospitalRefNo,
+                linkedRef: raw.irRefNo,
+                status: "ACTIVE",
+                stageIdx: 0,
+                rejectionReason: "",
+                slaDueAt: slaDue,
+                data: encryptedData,
+                signatures: rcaState.signatures
+              },
+              auditAction: "Team Leader Signed RCA² (Offline Queue)",
+              remarks: `Signed by ${name} (${desig})`
+            }
+          : {
+              module: "RCA",
+              ref: raw.hospitalRefNo,
+              linkedRef: raw.irRefNo,
+              date: raw.incidentDate || new Date().toISOString().slice(0, 10),
+              state: facObj?.state || gv("rca-state"),
+              pkdId: facObj?.pkdId || "",
+              facilityId: facObj?.id || facId,
+              facilityName: facObj?.name || "",
+              program: prog,
+              stages,
+              stageIdx: 0,
+              status: "ACTIVE",
+              slaDueAt: slaDue,
+              data: encryptedData,
+              signatures: rcaState.signatures,
+              initialRemarks: `RCA² signed offline by ${name}`
+            }
+      });
+      if (activeDeviceDraftId) {
+        await deleteDeviceDraft(activeDeviceDraftId);
+        activeDeviceDraftId = null;
+      }
+      closeModal("modal-rca-lead-sign");
+      await refreshOfflineBar();
+      showToast(`Offline: RCA² ${raw.hospitalRefNo} queued encrypted for automatic cloud sync.`, "warn");
+      await resetRcaForm();
+      setRcaSubTab("list");
+      return;
+    }
+
     if (activeRecord) {
       activeRecord = await updateRecord(
         activeRecord.id,
         {
           ref: raw.hospitalRefNo,
           linkedRef: raw.irRefNo,
+          status: "ACTIVE",
+          stageIdx: 0,
+          rejectionReason: "",
+          slaDueAt: slaDue,
           data: encryptedData,
           signatures: rcaState.signatures
         },
@@ -1250,7 +1530,7 @@ async function submitLeadSignature() {
         pkdId: facObj?.pkdId || "",
         facilityId: facObj?.id || facId,
         facilityName: facObj?.name || "",
-        program: facObj?.program || "Medical Programme",
+        program: prog,
         stages,
         stageIdx: 0,
         status: "ACTIVE",
@@ -1259,6 +1539,12 @@ async function submitLeadSignature() {
         signatures: rcaState.signatures,
         initialRemarks: `RCA² submitted by Team Leader ${name} (${raw.actionPlan.length} actions)`
       }, ctx.user);
+    }
+
+    if (activeDeviceDraftId) {
+      await deleteDeviceDraft(activeDeviceDraftId);
+      activeDeviceDraftId = null;
+      await refreshOfflineBar();
     }
 
     closeModal("modal-rca-lead-sign");
@@ -1367,15 +1653,16 @@ async function saveActionProgressOnly() {
   }
 }
 
-function resetRcaForm() {
+async function resetRcaForm(programOverride = "") {
   activeRecord = null;
+  activeDeviceDraftId = null;
   activePiiRevealed = false;
   revealedPatientRn = "";
   inheritedEncryptedRn = null;
   rcaState = { stage: 0, rowLockHash: null, signatures: {} };
 
-  applyStageLockUi(0);
   populateFacilitySelectors();
+  await loadAndRenderTaxonomy(programOverride || resolveActiveProgram());
 
   const today = new Date().toISOString().slice(0, 10);
   const facObj = (ctx.facilities || []).find((f) => f.id === gv("rca-facility"));
@@ -1395,14 +1682,14 @@ function resetRcaForm() {
 
   getEl("rca-hdr-ref").textContent = `Ref: ${autoRef}`;
   getEl("rca-hdr-ir").textContent = "IR: —";
+  getEl("rca-rejection-banner").classList.add("hidden");
+  getEl("rca-flag-banner").classList.add("hidden");
 
   initTeamTable(ctx.user.name || "", ctx.user.designation || "");
   getEl("rca-seq-tbody").innerHTML = "";
   seqCounter = 0;
   addSeqRow();
   addSeqRow();
-
-  buildContributingFactorsUi();
 
   getEl("rca-caus-tbody").innerHTML = "";
   causCounter = 0;
@@ -1421,6 +1708,7 @@ function resetRcaForm() {
   setVal("rca-sign-ver-name", ctx.user.name || "");
   setVal("rca-sign-ver-desig", "Quality Manager");
 
+  applyStageLockUi(0);
   updateSummaryWordCount();
   renderFishbone();
   updateToolbar();
@@ -1430,79 +1718,66 @@ function updateToolbar() {
   const modeTag = getEl("rca-mode-tag");
   const revealBtn = getEl("rca-btn-reveal-pii");
   const saveProgBtn = getEl("rca-btn-save-progress");
-  const expBtn = getEl("rca-btn-export");
+  const saveDraftBtn = getEl("rca-btn-save-draft");
+  const unlockBtn = getEl("rca-btn-unlock");
+  const delBtn = getEl("rca-btn-delete");
+  const rejBanner = getEl("rca-rejection-banner");
+  const flagBanner = getEl("rca-flag-banner");
 
   if (!activeRecord) {
-    modeTag.textContent = "New Investigation";
+    modeTag.textContent = activeDeviceDraftId ? "Device Draft (Offline)" : "New Investigation";
     revealBtn.classList.add("hidden");
     saveProgBtn.classList.add("hidden");
-    expBtn.classList.add("hidden");
+    saveDraftBtn.classList.remove("hidden");
+    unlockBtn.classList.add("hidden");
+    delBtn.classList.add("hidden");
+    rejBanner.classList.add("hidden");
+    flagBanner.classList.add("hidden");
     return;
   }
 
-  modeTag.textContent = `Record · ${TIER_LABEL[getCurrentStage(activeRecord)] || activeRecord.status}`;
-  expBtn.classList.remove("hidden");
+  const stageLabel = ["DRAFT", "REJECTED", "UNLOCKED"].includes(activeRecord.status)
+    ? LIFECYCLE_LABEL[activeRecord.status]
+    : (TIER_LABEL[getCurrentStage(activeRecord)] || activeRecord.status);
+  modeTag.textContent = stageLabel;
+
+  const editable = canEditRecord(activeRecord, ctx.user);
+  saveDraftBtn.classList.toggle("hidden", !editable);
   saveProgBtn.classList.toggle("hidden", rcaState.stage < 1);
+  delBtn.classList.toggle("hidden", !canDeleteRecord(activeRecord, ctx.user));
+
+  const canUnlock = !editable && ["HQ", "JKN", "FACILITY_APPROVER"].includes(ctx.user.role) && (activeRecord.status === "ACTIVE" || activeRecord.status === "FINAL");
+  unlockBtn.classList.toggle("hidden", !canUnlock);
   revealBtn.classList.toggle("hidden", !(canViewUnmaskedPII(ctx.user) && !activePiiRevealed));
-}
 
-export function startRcaFromIr(irRec) {
-  if (!irRec) return;
-  resetRcaForm();
-  const d = irRec.data || {};
-  populateFacilitySelectors(irRec.state, irRec.facilityId);
-  const rcaRef = `RCA-${irRec.ref}`;
-  setVal("rca-ref-no", rcaRef);
-  setVal("rca-ir-ref", irRec.ref);
-  getEl("rca-hdr-ref").textContent = `Ref: ${rcaRef}`;
-  getEl("rca-hdr-ir").textContent = `IR: ${irRec.ref}`;
-
-  if (d.patientRN && typeof d.patientRN === "object") {
-    inheritedEncryptedRn = d.patientRN;
-    setVal("rca-patient-rn", getMaskedField(d.patientRN, "id"));
+  if (activeRecord.status === "REJECTED" && activeRecord.rejectionReason) {
+    rejBanner.classList.remove("hidden");
+    rejBanner.innerHTML = `<div><strong>Returned for Correction:</strong> ${esc(activeRecord.rejectionReason)} <span style="opacity:0.8;">(${esc(activeRecord.rejectedBy || "Reviewer")} · ${esc(formatDateTime(activeRecord.rejectedAt))})</span></div>`;
   } else {
-    setVal("rca-patient-rn", d.patientRN || "");
+    rejBanner.classList.add("hidden");
   }
 
-  const cats = IR_DATA.CATEGORIES
-    .filter((c) => d.categories?.[c.key])
-    .map((c) => (c.key === "xiv" && d.categories?.xivText ? d.categories.xivText : c.label));
-  setVal("rca-incident-type", cats.join("; ") || d.incidentType || "");
-  setVal("rca-incident-date", d.dateIncident || irRec.date || new Date().toISOString().slice(0, 10));
-  if (d.description) {
-    setVal("rca-summary", d.description);
-    updateSummaryWordCount();
+  if (activeRecord.isFlagged && (activeRecord.flagReasons || []).length) {
+    flagBanner.classList.remove("hidden");
+    flagBanner.innerHTML = `<div><strong>Priority Alert Flagged:</strong> ${esc(activeRecord.flagReasons.join(" · "))}</div>`;
+  } else {
+    flagBanner.classList.add("hidden");
   }
-  setRcaSubTab("form");
-  showToast(`RCA² pre-filled from IR ${irRec.ref}.`, "ok");
 }
 
-export function openRcaDetail(recordId) {
-  const rec = (ctx.getRecords() || []).find((r) => r.id === recordId && r.module === "RCA");
-  if (!rec) {
-    showToast("RCA² record not found in your scope.", "err");
-    return;
-  }
-
-  resetRcaForm();
-  activeRecord = rec;
-  activePiiRevealed = false;
-  const d = rec.data || {};
-  rcaState = {
-    stage: d.formStage || (rec.status === "FINAL" ? 2 : 1),
-    rowLockHash: d.rowLockHash || null,
-    signatures: rec.signatures || {}
-  };
-
-  populateFacilitySelectors(rec.state, rec.facilityId);
-  setVal("rca-ref-no", rec.ref);
-  setVal("rca-ir-ref", d.irRefNo || rec.linkedRef || "");
-  setVal("rca-patient-rn", getMaskedField(d.patientRN, "id"));
+function hydrateRcaDataIntoForm(d = {}, recMeta = null) {
+  setVal("rca-ref-no", recMeta?.ref || d.hospitalRefNo || "");
+  setVal("rca-ir-ref", d.irRefNo || recMeta?.linkedRef || "");
+  setVal("rca-patient-rn", recMeta ? getMaskedField(d.patientRN, "id") : (d.patientRN || ""));
   setVal("rca-incident-type", d.incidentType || "");
-  setVal("rca-incident-date", d.incidentDate || rec.date || "");
-  setVal("rca-start-date", d.rcaStartDate || rec.date || "");
-  getEl("rca-hdr-ref").textContent = `Ref: ${rec.ref}`;
-  getEl("rca-hdr-ir").textContent = `IR: ${d.irRefNo || rec.linkedRef || "—"}`;
+  setVal("rca-incident-date", d.incidentDate || recMeta?.date || "");
+  setVal("rca-start-date", d.rcaStartDate || recMeta?.date || "");
+  getEl("rca-hdr-ref").textContent = `Ref: ${recMeta?.ref || d.hospitalRefNo || "—"}`;
+  getEl("rca-hdr-ir").textContent = `IR: ${d.irRefNo || recMeta?.linkedRef || "—"}`;
+
+  Object.entries(d.extraFields || {}).forEach(([k, v]) => {
+    setVal(`rca-ef-${k}`, v);
+  });
 
   initTeamTable(d.team?.leadName || "", d.team?.leadDesig || "", d.team?.members || []);
   setVal("rca-summary", d.summary || "");
@@ -1560,10 +1835,121 @@ export function openRcaDetail(recordId) {
   actCounter = 0;
   const actList = Array.isArray(d.actionPlan) && d.actionPlan.length ? d.actionPlan : [{}];
   actList.forEach((row) => addActionRow(row));
+}
 
+export async function startRcaFromIr(irRec) {
+  if (!irRec) return;
+  await resetRcaForm(irRec.program);
+  const d = irRec.data || {};
+  populateFacilitySelectors(irRec.state, irRec.facilityId);
+  await loadAndRenderTaxonomy(irRec.program);
+  const rcaRef = `RCA-${irRec.ref}`;
+  setVal("rca-ref-no", rcaRef);
+  setVal("rca-ir-ref", irRec.ref);
+  getEl("rca-hdr-ref").textContent = `Ref: ${rcaRef}`;
+  getEl("rca-hdr-ir").textContent = `IR: ${irRec.ref}`;
+
+  if (d.patientRN && typeof d.patientRN === "object") {
+    inheritedEncryptedRn = d.patientRN;
+    setVal("rca-patient-rn", getMaskedField(d.patientRN, "id"));
+  } else {
+    setVal("rca-patient-rn", d.patientRN || "");
+  }
+
+  const cats = Array.isArray(d.categoryLabels) && d.categoryLabels.length
+    ? d.categoryLabels
+    : IR_DATA.CATEGORIES
+      .filter((c) => d.categories?.[c.key])
+      .map((c) => (c.key === "xiv" && d.categories?.xivText ? d.categories.xivText : c.label));
+  setVal("rca-incident-type", cats.join("; ") || d.incidentType || "");
+  setVal("rca-incident-date", d.dateIncident || irRec.date || new Date().toISOString().slice(0, 10));
+  if (d.description) {
+    setVal("rca-summary", d.description);
+    updateSummaryWordCount();
+  }
+  setRcaSubTab("form");
+  showToast(`RCA² pre-filled from IR ${irRec.ref}.`, "ok");
+}
+
+export async function openRcaDetail(recordId) {
+  const rec = (ctx.getRecords() || []).find((r) => r.id === recordId && r.module === "RCA");
+  if (!rec) {
+    showToast("RCA² record not found in your scope.", "err");
+    return;
+  }
+
+  await resetRcaForm(rec.program);
+  activeRecord = rec;
+  activePiiRevealed = false;
+  const d = rec.data || {};
+  rcaState = {
+    stage: rec.status === "DRAFT" ? 0 : (d.formStage || (rec.status === "FINAL" ? 2 : 1)),
+    rowLockHash: d.rowLockHash || null,
+    signatures: rec.signatures || {}
+  };
+
+  populateFacilitySelectors(rec.state, rec.facilityId);
+  await loadAndRenderTaxonomy(rec.program);
+  hydrateRcaDataIntoForm(d, rec);
   applyStageLockUi(rcaState.stage);
   updateToolbar();
   setRcaSubTab("form");
+}
+
+export async function resumeRcaDeviceDraft(draftId) {
+  const item = await getDeviceDraft(draftId);
+  if (!item || item.module !== "RCA") return;
+  const payload = item.data || {};
+  await resetRcaForm(payload.program || "");
+  activeDeviceDraftId = item.id;
+  populateFacilitySelectors(payload.state || "", payload.facilityId || "");
+  await loadAndRenderTaxonomy(payload.program || "");
+  rcaState.rowLockHash = payload.rowLockHash || null;
+  rcaState.signatures = payload.signatures || {};
+  hydrateRcaDataIntoForm(payload.raw || {}, null);
+  updateToolbar();
+  setRcaSubTab("form");
+  showToast("Resumed encrypted RCA² draft from this device.", "info");
+}
+
+async function handleUnlockCurrent() {
+  if (!activeRecord) return;
+  const ok = await showConfirm({
+    title: "Unlock RCA² for Amendment?",
+    message: `Reopen ${activeRecord.ref} for controlled amendment? All changes will be logged in the immutable audit ledger.`,
+    confirmText: "Unlock Report",
+    variant: "brass"
+  });
+  if (!ok) return;
+  try {
+    activeRecord = await unlockRecord(activeRecord.id, "Reopened RCA² for amendment", ctx.user);
+    await ctx.refreshRecords();
+    applyStageLockUi(0);
+    updateToolbar();
+    showToast(`RCA² ${activeRecord.ref} unlocked for progressive editing.`, "ok");
+  } catch (err) {
+    showToast(err?.message || "Unlock failed.", "err");
+  }
+}
+
+async function handleDeleteCurrent() {
+  if (!activeRecord) return;
+  const ok = await showConfirm({
+    title: "Delete RCA² Report?",
+    message: `Permanently delete ${activeRecord.ref}?`,
+    confirmText: "Delete",
+    variant: "danger"
+  });
+  if (!ok) return;
+  try {
+    await deleteRecord(activeRecord.id, ctx.user);
+    await ctx.refreshRecords();
+    await resetRcaForm();
+    setRcaSubTab("list");
+    showToast("RCA² report deleted.", "ok");
+  } catch (err) {
+    showToast(err?.message || "Delete failed.", "err");
+  }
 }
 
 async function revealActivePii() {
@@ -1597,7 +1983,7 @@ export function printRcaRecord(rec, unmaskedRn = null) {
 
   const header = buildOfficialPrintHeader(
     "RCA² — ROOT CAUSE ANALYSIS & ACTION REPORT",
-    "Confidential · London Protocol Investigation · Ministry of Health Malaysia",
+    `Confidential · ${rec.program || "Medical Programme"} · Ministry of Health Malaysia`,
     [
       ["RCA Ref", rec.ref],
       ["Linked IR", d.irRefNo || rec.linkedRef || "—"],
@@ -1661,11 +2047,45 @@ function setRcaSubTab(tab) {
   getEl("rca-pane-form").classList.toggle("active", tab === "form");
 }
 
+function updateRcaBatchBar() {
+  const cnt = selectedDraftIds.size;
+  getEl("rca-batch-count").textContent = String(cnt);
+  getEl("rca-batch-bar").classList.toggle("hidden", cnt === 0);
+}
+
 export function renderRcaList() {
   if (!ctx) return;
   const search = (gv("rca-search") || "").toLowerCase();
   const fStatus = gv("rca-filter-status");
-  let rcas = (ctx.getRecords() || []).filter((r) => r.module === "RCA");
+  const baseRcas = (ctx.getRecords() || []).filter((r) => r.module === "RCA");
+
+  const strip = getEl("rca-summary-strip");
+  if (strip) {
+    const cntDraft = baseRcas.filter((r) => r.status === "DRAFT").length;
+    const cntRej = baseRcas.filter((r) => r.status === "REJECTED").length;
+    const cntFinal = baseRcas.filter((r) => r.status === "FINAL").length;
+    strip.innerHTML = [
+      ["ALL", "Total RCA² Reports", baseRcas.length, "All scoped investigations", "brass"],
+      ["DRAFT", "Editable Drafts", cntDraft, "In-progress cloud drafts", "violet"],
+      ["REJECTED", "Returned", cntRej, "Needs revision", "crimson"],
+      ["FINAL", "Finalized", cntFinal, "Completed & verified", "emerald"]
+    ].map(([key, lbl, val, sub, cls]) => `
+      <div class="kpi-card clickable ${cls} ${quickFilter === key ? "active-filter" : ""}" data-rca-qflt="${key}">
+        <div class="kpi-label">${esc(lbl)}</div>
+        <div class="kpi-val">${val}</div>
+        <div class="kpi-sub">${esc(sub)}</div>
+      </div>`).join("");
+
+    strip.querySelectorAll("[data-rca-qflt]").forEach((card) => {
+      card.addEventListener("click", () => {
+        quickFilter = quickFilter === card.dataset.rcaQflt ? "ALL" : card.dataset.rcaQflt;
+        renderRcaList();
+      });
+    });
+  }
+
+  let rcas = [...baseRcas];
+  if (quickFilter !== "ALL") rcas = rcas.filter((r) => r.status === quickFilter);
   if (fStatus) rcas = rcas.filter((r) => r.status === fStatus);
   if (search) {
     rcas = rcas.filter((r) => {
@@ -1677,7 +2097,7 @@ export function renderRcaList() {
   const tbody = getEl("rca-register-tbody");
   if (!tbody) return;
   if (!rcas.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No RCA² reports found. Start a new investigation, link from a Severe/Death IR, or import a .rca file.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No RCA² reports found. Start a new investigation or link directly from a Severe/Death IR.</td></tr>`;
     return;
   }
 
@@ -1687,10 +2107,15 @@ export function renderRcaList() {
     const strong = ap.filter((a) => a.hierarchy === "Strong").length;
     const inter = ap.filter((a) => a.hierarchy === "Intermediate").length;
     const done = ap.filter((a) => a.status === "Completed").length;
-    const stageLbl = TIER_LABEL[getCurrentStage(r)] || r.status;
+    const stageLbl = ["DRAFT", "REJECTED", "UNLOCKED"].includes(r.status)
+      ? LIFECYCLE_LABEL[r.status]
+      : (TIER_LABEL[getCurrentStage(r)] || r.status);
+    const stTag = r.status === "FINAL" ? "tag-emerald" : r.status === "REJECTED" ? "tag-crimson" : r.status === "DRAFT" ? "tag-violet" : "tag-brass";
+    const canBatch = ["DRAFT", "REJECTED", "UNLOCKED"].includes(r.status) && canEditRecord(r, ctx.user);
 
     return `
       <tr>
+        <td class="text-center">${canBatch ? `<input type="checkbox" class="rca-row-chk" value="${esc(r.id)}" ${selectedDraftIds.has(r.id) ? "checked" : ""}>` : ""}</td>
         <td class="font-mono" style="font-weight:700;">${esc(r.ref)}</td>
         <td class="font-mono" style="color:var(--accent);">${esc(d.irRefNo || r.linkedRef || "—")}</td>
         <td>
@@ -1702,14 +2127,21 @@ export function renderRcaList() {
           <span class="tag tag-emerald">${strong}S / ${inter}I</span>
           <span style="color:var(--muted);margin-left:0.25rem;">${done}/${ap.length} done</span>
         </td>
-        <td><span class="tag ${r.status === "FINAL" ? "tag-emerald" : r.status === "REJECTED" ? "tag-crimson" : "tag-brass"}">${esc(stageLbl)}</span></td>
+        <td><span class="tag ${stTag}">${esc(stageLbl)}</span></td>
         <td class="text-right" style="white-space:nowrap;">
-          <button type="button" class="btn btn-xs" data-rca-open="${esc(r.id)}">Open</button>
+          <button type="button" class="btn btn-xs ${canBatch ? "btn-primary" : ""}" data-rca-open="${esc(r.id)}">${canBatch ? "Edit" : "Open"}</button>
           <button type="button" class="btn btn-xs" data-rca-wf="${esc(r.id)}">Workflow</button>
         </td>
       </tr>`;
   }).join("");
 
+  tbody.querySelectorAll(".rca-row-chk").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      if (chk.checked) selectedDraftIds.add(chk.value);
+      else selectedDraftIds.delete(chk.value);
+      updateRcaBatchBar();
+    });
+  });
   tbody.querySelectorAll("[data-rca-open]").forEach((b) => {
     b.addEventListener("click", () => openRcaDetail(b.dataset.rcaOpen));
   });
@@ -1718,33 +2150,7 @@ export function renderRcaList() {
   });
 }
 
-async function handleImportFile(file) {
-  if (!file) return;
-  try {
-    const parsed = await parseLegacyUpload(file, ctx.user);
-    if (parsed.kind === "IR" && parsed.records.length) {
-      startRcaFromIr(parsed.records[0]);
-      showToast("Cover Page pre-filled from imported .ir file.", "ok");
-      return;
-    }
-    const rcas = parsed.records.filter((r) => r.module === "RCA");
-    if (!rcas.length) {
-      showToast("No RCA² or IR record found in file.", "warn");
-      return;
-    }
-    for (const item of rcas) {
-      await createRecord(item, ctx.user);
-    }
-    await ctx.refreshRecords();
-    showToast(`Imported ${rcas.length} RCA² report(s).`, "ok");
-  } catch (err) {
-    showToast(err?.message || "Failed to import file.", "err");
-  } finally {
-    getEl("rca-import-input").value = "";
-  }
-}
-
-export function initRcaModule(context) {
+export async function initRcaModule(context) {
   ctx = context;
   ctx.container.innerHTML = buildShellHtml();
 
@@ -1752,9 +2158,9 @@ export function initRcaModule(context) {
   verifySigPad = createSignaturePad("rca-verify-canvas");
 
   ctx.container.querySelectorAll("[data-rca-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const tab = btn.dataset.rcaTab;
-      if (tab === "form" && !activeRecord) resetRcaForm();
+      if (tab === "form" && !activeRecord && !activeDeviceDraftId) await resetRcaForm();
       setRcaSubTab(tab);
     });
   });
@@ -1763,11 +2169,50 @@ export function initRcaModule(context) {
     btn.addEventListener("click", () => closeModal(btn.dataset.rcaClose));
   });
 
-  getEl("rca-import-input").addEventListener("change", (e) => handleImportFile(e.target.files[0]));
   getEl("rca-search").addEventListener("input", renderRcaList);
   getEl("rca-filter-status").addEventListener("change", renderRcaList);
 
-  getEl("rca-state").addEventListener("change", () => filterRcaFacilities());
+  getEl("rca-chk-all").addEventListener("change", (e) => {
+    document.querySelectorAll("#rca-register-tbody .rca-row-chk").forEach((chk) => {
+      chk.checked = e.target.checked;
+      if (e.target.checked) selectedDraftIds.add(chk.value);
+      else selectedDraftIds.delete(chk.value);
+    });
+    updateRcaBatchBar();
+  });
+
+  getEl("rca-btn-batch-clear").addEventListener("click", () => {
+    selectedDraftIds.clear();
+    getEl("rca-chk-all").checked = false;
+    document.querySelectorAll("#rca-register-tbody .rca-row-chk").forEach((c) => { c.checked = false; });
+    updateRcaBatchBar();
+  });
+
+  getEl("rca-btn-batch-submit").addEventListener("click", async () => {
+    const ids = Array.from(selectedDraftIds);
+    if (!ids.length) return;
+    const ok = await showConfirm({
+      title: "Batch Submit RCA² Drafts?",
+      message: `Submit ${ids.length} selected RCA² draft(s) to the Approval Queue?`,
+      confirmText: `Submit ${ids.length} Report(s)`,
+      variant: "ok"
+    });
+    if (!ok) return;
+    const res = await batchSubmitDrafts(ids, ctx.user);
+    selectedDraftIds.clear();
+    updateRcaBatchBar();
+    await ctx.refreshRecords();
+    showToast(`Submitted ${res.submitted} RCA² report(s)${res.skipped ? ` (${res.skipped} skipped)` : ""}.`, "ok");
+  });
+
+  getEl("rca-state").addEventListener("change", async () => {
+    filterRcaFacilities();
+    if (!activeRecord) await loadAndRenderTaxonomy();
+  });
+  getEl("rca-facility").addEventListener("change", async () => {
+    const facObj = (ctx.facilities || []).find((f) => f.id === gv("rca-facility"));
+    if (facObj && !activeRecord) await loadAndRenderTaxonomy(facObj.program);
+  });
   getEl("rca-ref-no").addEventListener("input", () => {
     getEl("rca-hdr-ref").textContent = `Ref: ${gv("rca-ref-no") || "—"}`;
   });
@@ -1782,16 +2227,15 @@ export function initRcaModule(context) {
   getEl("rca-btn-add-act").addEventListener("click", () => addActionRow());
 
   getEl("rca-rl-confirm").addEventListener("click", confirmRowLock);
-  getEl("rca-btn-reveal-pii").addEventListener("click", revealActivePii);
+  getEl("rca-btn-save-device").addEventListener("click", saveRcaDeviceDraft);
+  getEl("rca-btn-save-draft").addEventListener("click", saveRcaCloudDraft);
   getEl("rca-btn-save-progress").addEventListener("click", saveActionProgressOnly);
-  getEl("rca-btn-reset").addEventListener("click", () => {
-    resetRcaForm();
+  getEl("rca-btn-unlock").addEventListener("click", handleUnlockCurrent);
+  getEl("rca-btn-reveal-pii").addEventListener("click", revealActivePii);
+  getEl("rca-btn-delete").addEventListener("click", handleDeleteCurrent);
+  getEl("rca-btn-reset").addEventListener("click", async () => {
+    await resetRcaForm();
     showToast("RCA² form reset for new investigation.", "info");
-  });
-  getEl("rca-btn-export").addEventListener("click", async () => {
-    if (!activeRecord) return;
-    await exportRecordAsLegacyFile(activeRecord, activePiiRevealed);
-    showToast("Encrypted .rca file downloaded.", "ok");
   });
   getEl("rca-btn-print").addEventListener("click", () => {
     if (activeRecord) {
@@ -1803,6 +2247,7 @@ export function initRcaModule(context) {
         date: gv("rca-incident-date"),
         state: gv("rca-state"),
         facilityName: getEl("rca-facility")?.selectedOptions[0]?.textContent || "",
+        program: resolveActiveProgram(),
         status: "DRAFT",
         stages: [],
         data: collectRcaData(),
@@ -1831,6 +2276,6 @@ export function initRcaModule(context) {
   getEl("rca-verify-clear").addEventListener("click", () => verifySigPad?.clear());
   getEl("rca-verify-confirm").addEventListener("click", submitVerifySignature);
 
-  resetRcaForm();
+  await resetRcaForm();
   renderRcaList();
 }
