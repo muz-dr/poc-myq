@@ -21,7 +21,7 @@
           <div class="font-display" style="font-size:1.25rem;font-weight:800;color:#ffffff;line-height:1.15;">MyQ-Core</div>
         </div>
       </div>
-      <span class="tag tag-brass font-mono" style="font-size:0.66rem;">v3.0</span>
+      <span class="tag tag-brass font-mono" style="font-size:0.66rem;">v2.0 CMS</span>
     </div>
 
     <div style="margin:2.5rem 0;display:flex;flex-direction:column;gap:1.15rem;">
@@ -30,22 +30,22 @@
         National Healthcare Quality &amp; Risk Surveillance Platform
       </div>
       <h1 class="font-display" style="font-size:2.1rem;font-weight:800;line-height:1.18;color:#ffffff;">
-        Unified Core for Ministry of Health Quality Surveillance.
+        Unified Multi-Programme Clinical Surveillance CMS.
       </h1>
       <p style="font-size:0.88rem;color:#c3d7de;line-height:1.65;max-width:30rem;margin:0;">
-        Multi-programme architecture serving Medical, Public Health, Oral Health, Pharmaceutical Services, and Food Safety — integrating Incident Reporting (IR 3.0), RCA², MDRO 2.0 Surveillance, No-Code Form Engine, and MyPSQ Patient Feedback.
+        Multi-tenant architecture serving Medical, Public Health, Oral Health, Pharmaceutical Services, and Food Safety — integrating IR 3.0, RCA², MDRO 2.0, MyMedical KPI (HPIA/CliSQi), KKM Woundcare Registry, and MyPSQ Feedback.
       </p>
 
       <div class="form-grid cols-2" style="padding-top:0.4rem;">
         <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.11);border-radius:0.65rem;padding:0.85rem;">
-          <div style="font-size:0.66rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#e0ad48;">Data Protection</div>
-          <div style="font-size:0.86rem;font-weight:700;color:#ffffff;margin-top:0.2rem;">RBAC · Anti-IDOR · RLS</div>
-          <div style="font-size:0.72rem;color:#a5c0c9;margin-top:0.15rem;">AES-GCM PII encryption &amp; immutable audit logs</div>
+          <div style="font-size:0.66rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#e0ad48;">Offline-First &amp; Secure</div>
+          <div style="font-size:0.86rem;font-weight:700;color:#ffffff;margin-top:0.2rem;">Encrypted Sync &amp; RLS</div>
+          <div style="font-size:0.72rem;color:#a5c0c9;margin-top:0.15rem;">AES-GCM device drafts, auto-sync &amp; immutable audit diffs</div>
         </div>
         <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.11);border-radius:0.65rem;padding:0.85rem;">
-          <div style="font-size:0.66rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#9de2e8;">Interoperability</div>
-          <div style="font-size:0.86rem;font-weight:700;color:#ffffff;margin-top:0.2rem;">HL7 FHIR R4 · Excel</div>
-          <div style="font-size:0.72rem;color:#a5c0c9;margin-top:0.15rem;">Skip-level routing across Facility, PKD, JKN &amp; HQ</div>
+          <div style="font-size:0.66rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#9de2e8;">Analytics &amp; Governance</div>
+          <div style="font-size:0.86rem;font-weight:700;color:#ffffff;margin-top:0.2rem;">Malaysia Map · FHIR R4</div>
+          <div style="font-size:0.72rem;color:#a5c0c9;margin-top:0.15rem;">Programme-scoped taxonomies, KPI Report Cards &amp; Rules</div>
         </div>
       </div>
     </div>
@@ -73,21 +73,28 @@
     </div>
 
     <div style="max-width:36rem;width:100%;margin:1.75rem auto;display:flex;flex-direction:column;gap:1.1rem;">
+      <div id="maint-banner" class="alert warn hidden">
+        <div style="flex:1;">
+          <strong>System Maintenance Mode Active</strong>
+          <div style="margin-top:0.2rem;font-size:0.76rem;">Portal access is temporarily restricted to HQ Platform Superadmins. Public registration is paused until maintenance concludes.</div>
+        </div>
+      </div>
+
       <div id="auth-notice" class="alert hidden"></div>
 
       <div id="bootstrap-banner" class="alert warn hidden">
         <div style="flex:1;">
           <strong>First-Time System Initialization Required</strong>
-          <div style="margin-top:0.2rem;font-size:0.76rem;">No HQ System Administrator exists yet. Create the primary Headquarters administrator account to initialize governance workflows and enable staff onboarding.</div>
-          <button type="button" id="btn-open-bootstrap" class="btn btn-brass btn-sm" style="margin-top:0.55rem;">Initialize HQ Administrator</button>
+          <div style="margin-top:0.2rem;font-size:0.76rem;">No HQ System Administrator exists yet. Create the primary Headquarters Superadmin account to initialize governance workflows and enable staff onboarding.</div>
+          <button type="button" id="btn-open-bootstrap" class="btn btn-brass btn-sm" style="margin-top:0.55rem;">Initialize HQ Superadmin</button>
         </div>
       </div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
         <div class="seg-tabs">
           <button type="button" class="seg-tab active" data-auth-tab="signin">Sign In</button>
-          <button type="button" class="seg-tab" data-auth-tab="register-user">Register Staff</button>
-          <button type="button" class="seg-tab" data-auth-tab="register-fac">Register Facility</button>
+          <button type="button" class="seg-tab" id="tab-register-user" data-auth-tab="register-user">Register Staff</button>
+          <button type="button" class="seg-tab" id="tab-register-fac" data-auth-tab="register-fac">Register Facility</button>
           <button type="button" class="seg-tab hidden" id="tab-bootstrap" data-auth-tab="bootstrap">System Setup</button>
         </div>
       </div>
@@ -132,7 +139,14 @@
         <div style="margin-bottom:1rem;">
           <div class="page-eyebrow">Delegated RBAC Onboarding</div>
           <h2 class="font-display" style="font-size:1.35rem;font-weight:800;margin-top:0.15rem;">Staff Account Registration</h2>
-          <p class="page-desc">Your account will be queued for approval by an authorized administrator within your requested facility or state hierarchy.</p>
+          <p class="page-desc">Your account will be queued for approval by an authorized administrator within your requested programme, facility, or state hierarchy.</p>
+        </div>
+
+        <div id="ru-closed-box" class="alert warn hidden">
+          <div>
+            <strong>Public Staff Self-Registration is Currently Closed</strong>
+            <div style="margin-top:0.2rem;font-size:0.76rem;">Please contact your Facility Approver, State JKN Officer, or Programme HQ Administrator to provision your account.</div>
+          </div>
         </div>
 
         <form id="form-register-user" style="display:flex;flex-direction:column;gap:0.85rem;">
@@ -215,6 +229,13 @@
           <p class="page-desc">Request addition of a new Hospital, Health Clinic (KK), Dental Clinic (KP), PKD, or affiliated institution to the national master directory.</p>
         </div>
 
+        <div id="rf-closed-box" class="alert warn hidden">
+          <div>
+            <strong>Facility Self-Registration is Currently Closed</strong>
+            <div style="margin-top:0.2rem;font-size:0.76rem;">Please contact your State JKN Coordinator or HQ Superadmin to register a new facility.</div>
+          </div>
+        </div>
+
         <form id="form-register-fac" style="display:flex;flex-direction:column;gap:0.85rem;">
           <div class="form-grid cols-3">
             <div>
@@ -227,11 +248,18 @@
             </div>
           </div>
 
-          <div class="form-grid cols-3">
+          <div class="form-grid cols-2">
             <div>
               <label class="lbl req" for="rf-type">Facility Category</label>
               <select id="rf-type" class="inp" required></select>
             </div>
+            <div>
+              <label class="lbl req" for="rf-kpi-type">KPI Benchmark Type</label>
+              <select id="rf-kpi-type" class="inp" required></select>
+            </div>
+          </div>
+
+          <div class="form-grid cols-2">
             <div>
               <label class="lbl req" for="rf-state">State</label>
               <select id="rf-state" class="inp" required></select>
@@ -267,8 +295,8 @@
       <section id="pane-bootstrap" class="card card-pad view-pane">
         <div style="margin-bottom:1rem;">
           <div class="page-eyebrow" style="color:var(--brass);">One-Time Platform Initialization</div>
-          <h2 class="font-display" style="font-size:1.35rem;font-weight:800;margin-top:0.15rem;">Create Primary HQ System Administrator</h2>
-          <p class="page-desc">This setup locks permanently once the primary Headquarters administrator account and default workflows are initialized.</p>
+          <h2 class="font-display" style="font-size:1.35rem;font-weight:800;margin-top:0.15rem;">Create Primary HQ Superadmin</h2>
+          <p class="page-desc">This setup locks permanently once the primary Headquarters Platform Superadmin account and default workflows are initialized.</p>
         </div>
 
         <form id="form-bootstrap" style="display:flex;flex-direction:column;gap:0.85rem;">
@@ -297,7 +325,7 @@
           <div class="form-grid cols-2">
             <div>
               <label class="lbl req" for="bs-desig">Designation</label>
-              <input type="text" id="bs-desig" class="inp" value="Head of Quality Surveillance (HQ)" required>
+              <input type="text" id="bs-desig" class="inp" value="Platform Superadmin (HQ)" required>
             </div>
             <div>
               <label class="lbl" for="bs-phone">Contact Number</label>
@@ -314,7 +342,7 @@
     </div>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--dim);">
-      Protected by TLS 1.3 · Server-Side Row-Level Security (RLS) · AES-GCM PII Encryption · Immutable Audit Ledger
+      Protected by TLS 1.3 · Multi-Programme RLS · AES-GCM PII &amp; Offline Encryption · Immutable Audit Ledger
     </div>
   </main>
 </div>
@@ -354,6 +382,7 @@ import {
 } from "./api/firebase-config.js";
 import {
   getSystemInitStatus,
+  getSystemSettings,
   bootstrapFirstAdmin,
   getUserProfile,
   saveUserProfile,
@@ -361,12 +390,14 @@ import {
   listFacilities,
   writeAuditLog
 } from "./api/db.js";
-import { esc, sanitizeText } from "./api/security.js";
+import { esc, sanitizeText, isSuperAdmin } from "./api/security.js";
 import {
   STATES,
   STATE_ZONES,
   PROGRAMS,
   FACILITY_TYPES,
+  KPI_FACILITY_TYPES,
+  inferKpiFacilityType,
   INITIATIVES
 } from "./js/master-data.js";
 import {
@@ -381,6 +412,7 @@ import {
 
 let allFacilities = [];
 let systemInitialized = true;
+let systemSettings = { registrationOpen: true, maintenanceMode: false };
 let authCheckComplete = false;
 
 function mapAuthError(err) {
@@ -438,6 +470,17 @@ function getSafeNextUrl() {
   return "./index.html";
 }
 
+function applyPolicyGates() {
+  const maint = !!systemSettings.maintenanceMode;
+  const regAllowed = !!systemSettings.registrationOpen && !maint;
+
+  document.getElementById("maint-banner").classList.toggle("hidden", !maint);
+  document.getElementById("ru-closed-box").classList.toggle("hidden", regAllowed);
+  document.getElementById("rf-closed-box").classList.toggle("hidden", regAllowed);
+  document.getElementById("form-register-user").classList.toggle("hidden", !regAllowed);
+  document.getElementById("form-register-fac").classList.toggle("hidden", !regAllowed);
+}
+
 function populateRegistrationControls() {
   const stateOpts = STATES.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
   document.getElementById("ru-state").innerHTML = stateOpts;
@@ -447,12 +490,13 @@ function populateRegistrationControls() {
   document.getElementById("ru-program").innerHTML = progOpts;
   document.getElementById("rf-program").innerHTML = progOpts;
 
-  const typeOpts = FACILITY_TYPES.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
-  document.getElementById("rf-type").innerHTML = typeOpts;
+  document.getElementById("rf-type").innerHTML = FACILITY_TYPES.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  document.getElementById("rf-kpi-type").innerHTML = KPI_FACILITY_TYPES.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  document.getElementById("rf-kpi-type").value = inferKpiFacilityType(document.getElementById("rf-type").value);
 
   document.getElementById("ru-initiatives").innerHTML = INITIATIVES.map((init, idx) => `
     <label class="check-opt card-sub" style="padding:0.42rem 0.6rem;">
-      <input type="checkbox" class="ru-init-cb" value="${esc(init)}" ${idx < 2 ? "checked" : ""}>
+      <input type="checkbox" class="ru-init-cb" value="${esc(init)}" ${idx < 3 ? "checked" : ""}>
       <span style="font-size:0.74rem;">${esc(init)}</span>
     </label>
   `).join("");
@@ -474,11 +518,12 @@ function filterFacilityDropdown() {
 function updateRoutingHint() {
   const role = document.getElementById("ru-role").value;
   const st = document.getElementById("ru-state").value;
+  const prog = document.getElementById("ru-program").value;
   const map = {
-    FACILITY_PIC: `Approval Route: Routed to your selected Facility Approver, District Health Office, or JKN ${st} Administrator.`,
-    FACILITY_APPROVER: `Approval Route: Routed to JKN ${st} Coordinator or HQ Administrator for credential verification.`,
-    PKD: `Approval Route: Routed to JKN ${st} Coordinator or HQ Administrator.`,
-    JKN: `Approval Route: State-level coordinator access requires HQ System Administrator approval.`
+    FACILITY_PIC: `Approval Route: Routed to your selected Facility Approver, District Health Office, or JKN ${st} (${prog}).`,
+    FACILITY_APPROVER: `Approval Route: Routed to JKN ${st} Coordinator or ${prog} HQ Administrator.`,
+    PKD: `Approval Route: Routed to JKN ${st} Coordinator or ${prog} HQ Administrator.`,
+    JKN: `Approval Route: State-level coordinator access requires ${prog} HQ or Platform Superadmin approval.`
   };
   document.getElementById("ru-routing-box").textContent = map[role] || "";
 }
@@ -497,7 +542,12 @@ async function handleSignIn(e) {
   try {
     await configureAuthPersistence(remember);
     const cred = await signInWithEmailAndPassword(auth, email, password);
-    const profile = await getUserProfile(cred.user.uid);
+    const [profile, liveSettings] = await Promise.all([
+      getUserProfile(cred.user.uid),
+      getSystemSettings(true)
+    ]);
+    systemSettings = liveSettings;
+    applyPolicyGates();
 
     if (!profile) {
       await signOut(auth);
@@ -514,6 +564,12 @@ async function handleSignIn(e) {
     if (profile.status !== "ACTIVE") {
       await signOut(auth);
       showNotice("Your account is suspended or inactive. Contact your JKN or HQ Administrator.", "danger");
+      return;
+    }
+
+    if (systemSettings.maintenanceMode && !isSuperAdmin(profile)) {
+      await signOut(auth);
+      showNotice("System Maintenance Mode is currently active. Only Platform Superadmins may sign in right now.", "warn");
       return;
     }
 
@@ -534,6 +590,11 @@ async function handleSignIn(e) {
 
 async function handleStaffRegistration(e) {
   e.preventDefault();
+  if (!systemSettings.registrationOpen || systemSettings.maintenanceMode) {
+    showNotice("Public registration is currently disabled.", "warn");
+    return;
+  }
+
   const btn = document.getElementById("btn-ru-submit");
   const name = sanitizeText(document.getElementById("ru-name").value, 140);
   const email = sanitizeText(document.getElementById("ru-email").value, 160).toLowerCase();
@@ -571,12 +632,14 @@ async function handleStaffRegistration(e) {
       designation,
       phone,
       role,
+      tenantScope: "PROGRAM",
       status: "PENDING",
       state,
       pkdId: facObj.pkdId || (facObj.type === "District Health Office (PKD)" ? facObj.id : ""),
       facilityId: facObj.id,
       facilityName: facObj.name,
       program,
+      disciplines: ["HPIA"],
       initiatives: initiatives.length ? initiatives : ["IR 3.0 & RCA²"]
     };
 
@@ -589,11 +652,13 @@ async function handleStaffRegistration(e) {
       designation,
       phone,
       role,
+      tenantScope: "PROGRAM",
       state,
       pkdId: profileData.pkdId,
       facilityId: facObj.id,
       facilityName: facObj.name,
       program,
+      disciplines: profileData.disciplines,
       initiatives: profileData.initiatives
     });
     await signOut(auth);
@@ -618,10 +683,16 @@ async function handleStaffRegistration(e) {
 
 async function handleFacilityRegistration(e) {
   e.preventDefault();
+  if (!systemSettings.registrationOpen || systemSettings.maintenanceMode) {
+    showNotice("Facility self-registration is currently disabled.", "warn");
+    return;
+  }
+
   const btn = document.getElementById("btn-rf-submit");
   const code = sanitizeText(document.getElementById("rf-code").value, 16).toUpperCase();
   const name = sanitizeText(document.getElementById("rf-name").value, 160);
   const facilityType = document.getElementById("rf-type").value;
+  const kpiType = document.getElementById("rf-kpi-type").value;
   const state = document.getElementById("rf-state").value;
   const program = document.getElementById("rf-program").value;
   const requesterName = sanitizeText(document.getElementById("rf-req-name").value, 140);
@@ -637,6 +708,7 @@ async function handleFacilityRegistration(e) {
       code,
       name,
       facilityType,
+      kpiType,
       state,
       zone: STATE_ZONES[state] || "Central Zone Hospital",
       program,
@@ -679,7 +751,7 @@ async function handleBootstrap(e) {
     await configureAuthPersistence(false);
     const cred = await createUserWithEmailAndPassword(auth, email, pass);
     await bootstrapFirstAdmin(cred.user.uid, { name, email, designation, phone });
-    showToast("HQ Administrator initialized. Redirecting...", "ok");
+    showToast("HQ Superadmin initialized. Redirecting...", "ok");
     window.location.href = "./index.html";
   } catch (err) {
     showNotice(mapAuthError(err), "danger");
@@ -712,6 +784,8 @@ function handleQueryReason() {
   const reason = new URLSearchParams(window.location.search).get("reason");
   if (reason === "timeout") {
     showNotice("Your session expired after 30 minutes of inactivity. Please sign in again.", "warn");
+  } else if (reason === "maintenance") {
+    showNotice("Your session was ended because System Maintenance Mode is active. Only Platform Superadmins may sign in.", "warn");
   } else if (reason === "pending") {
     showNotice("Your account is awaiting administrator approval before access is granted.", "warn");
   } else if (reason === "suspended") {
@@ -746,6 +820,10 @@ async function initPage() {
     updateRoutingHint();
   });
   document.getElementById("ru-role").addEventListener("change", updateRoutingHint);
+  document.getElementById("ru-program").addEventListener("change", updateRoutingHint);
+  document.getElementById("rf-type").addEventListener("change", (e) => {
+    document.getElementById("rf-kpi-type").value = inferKpiFacilityType(e.target.value);
+  });
 
   document.getElementById("form-signin").addEventListener("submit", handleSignIn);
   document.getElementById("form-register-user").addEventListener("submit", handleStaffRegistration);
@@ -755,14 +833,17 @@ async function initPage() {
 
   handleQueryReason();
 
-  const [health, initStatus, facilities] = await Promise.all([
+  const [health, initStatus, settings, facilities] = await Promise.all([
     checkFirebaseHealth(),
     getSystemInitStatus(),
+    getSystemSettings(true),
     listFacilities()
   ]);
 
+  systemSettings = settings;
   allFacilities = facilities;
   populateRegistrationControls();
+  applyPolicyGates();
 
   const dot = document.getElementById("auth-health-dot");
   const txt = document.getElementById("auth-health-text");
@@ -786,7 +867,7 @@ async function initPage() {
     if (!fbUser) return;
     try {
       const profile = await getUserProfile(fbUser.uid);
-      if (profile && profile.status === "ACTIVE") {
+      if (profile && profile.status === "ACTIVE" && !(systemSettings.maintenanceMode && !isSuperAdmin(profile))) {
         window.location.href = getSafeNextUrl();
       }
     } catch {
