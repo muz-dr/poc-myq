@@ -19,6 +19,14 @@ export const TIER_LABEL = {
   FINAL: "Finalized"
 };
 
+export const LIFECYCLE_LABEL = {
+  DRAFT: "Draft (Editable)",
+  ACTIVE: "Submitted / In Review",
+  REJECTED: "Returned for Revision",
+  UNLOCKED: "Unlocked for Amendment",
+  FINAL: "Finalized"
+};
+
 export function esc(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -31,6 +39,11 @@ export function esc(val) {
 export function sanitizeText(val, maxLen = 4000) {
   const s = String(val ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
   return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+export function escapeCsvCell(val) {
+  const s = String(val ?? "");
+  return /^[=\-+@]/.test(s) ? `'${s}` : s;
 }
 
 export function uuid() {
@@ -66,9 +79,7 @@ function base64ToBytes(b64) {
 
 const PII_SECRET = atob("bXlxLWNvcmUtbW9oLW15LXBpaS1rZXktdjI=");
 const PII_SALT = atob("TXlRQ29yZVBJSVNlbHQyMDI2");
-const LEGACY_KM = atob("cGF0aWVudC1zYWZldHktZmlyc3Q=");
-const LEGACY_SA_IR = atob("SVJQU1VNb2hNeQ==");
-const LEGACY_SA_RCA = atob("UkNBUFNVTW9oTXk=");
+const LOCAL_SALT = atob("TXlRQ29yZUxvY2FsT2ZmbGluZVYy");
 
 const keyCache = new Map();
 
@@ -136,6 +147,35 @@ export async function decryptPII(envelope) {
   }
 }
 
+export async function encryptLocalPayload(obj) {
+  try {
+    const key = await deriveAesKey(PII_SECRET, LOCAL_SALT);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encoded = new TextEncoder().encode(JSON.stringify(obj));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+    return { __enc: 1, iv: bytesToBase64(iv), data: bytesToBase64(ct) };
+  } catch {
+    return { __enc: 0, plain: obj };
+  }
+}
+
+export async function decryptLocalPayload(envelope) {
+  if (!envelope) return null;
+  if (envelope.__enc === 0) return envelope.plain || null;
+  if (envelope.__enc !== 1 || !envelope.iv || !envelope.data) return envelope;
+  try {
+    const key = await deriveAesKey(PII_SECRET, LOCAL_SALT);
+    const pt = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: base64ToBytes(envelope.iv) },
+      key,
+      base64ToBytes(envelope.data)
+    );
+    return JSON.parse(new TextDecoder().decode(pt));
+  } catch {
+    return null;
+  }
+}
+
 export function maskPII(value, kind = "id") {
   if (value && typeof value === "object") {
     return value.masked || "••••••";
@@ -191,35 +231,21 @@ export async function decryptPIIFields(dataObj, keys = []) {
   return out;
 }
 
-export async function encryptLegacyFile(payloadObj, fileKind = "IR") {
-  const salt = fileKind === "RCA" ? LEGACY_SA_RCA : LEGACY_SA_IR;
-  const key = await deriveAesKey(LEGACY_KM, salt);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const plaintext = JSON.stringify(payloadObj, null, 2);
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext));
-  return JSON.stringify({ v: 1, iv: bytesToBase64(iv), data: bytesToBase64(ct) });
+export function isSuperAdmin(user) {
+  return !!user && user.status === "ACTIVE" && user.role === "HQ" && (user.tenantScope || "ALL") === "ALL";
 }
 
-export async function decryptLegacyFile(rawText, preferredKind = "IR") {
-  const parsed = typeof rawText === "string" ? JSON.parse(rawText) : rawText;
-  if (!parsed || !parsed.iv || !parsed.data || parsed.v !== 1) {
-    return parsed;
-  }
-  const salts = preferredKind === "RCA" ? [LEGACY_SA_RCA, LEGACY_SA_IR] : [LEGACY_SA_IR, LEGACY_SA_RCA];
-  for (const salt of salts) {
-    try {
-      const key = await deriveAesKey(LEGACY_KM, salt);
-      const pt = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: base64ToBytes(parsed.iv) },
-        key,
-        base64ToBytes(parsed.data)
-      );
-      return JSON.parse(new TextDecoder().decode(pt));
-    } catch {
-      continue;
-    }
-  }
-  throw new Error("Unable to decrypt file. Key mismatch or corrupted data.");
+export function isProgrammeHQ(user) {
+  return !!user && user.status === "ACTIVE" && user.role === "HQ" && user.tenantScope === "PROGRAM";
+}
+
+export function inProgramScope(target, user) {
+  if (!user || user.status !== "ACTIVE") return false;
+  if (isSuperAdmin(user)) return true;
+  const uProg = user.program || "";
+  const tProg = target?.program || "";
+  if (!uProg || !tProg || tProg === "ALL") return true;
+  return uProg === tProg;
 }
 
 export function canViewUnmaskedPII(user) {
@@ -229,6 +255,8 @@ export function canViewUnmaskedPII(user) {
 
 export function canViewRecord(rec, user) {
   if (!rec || !user || user.status !== "ACTIVE") return false;
+  if (isSuperAdmin(user)) return true;
+  if (!inProgramScope(rec, user)) return false;
   if (user.role === "HQ" || user.role === "COMMITTEE") return true;
   if (user.role === "JKN") return rec.state === user.state;
   if (user.role === "PKD") {
@@ -245,19 +273,42 @@ export function canViewRecord(rec, user) {
 export function getCurrentStage(rec) {
   if (!rec) return "FINAL";
   if (rec.status === "FINAL") return "FINAL";
+  if (rec.status === "DRAFT") return "DRAFT";
+  if (rec.status === "UNLOCKED") return "UNLOCKED";
   const stages = Array.isArray(rec.stages) ? rec.stages : [];
   return stages[rec.stageIdx ?? 0] || "FINAL";
 }
 
 export function canActOnRecord(rec, user) {
-  if (!rec || !user || rec.status === "FINAL") return false;
+  if (!rec || !user) return false;
+  if (rec.status !== "ACTIVE") return false;
   if (!canViewRecord(rec, user)) return false;
   return user.role === getCurrentStage(rec);
 }
 
+export function canEditRecord(rec, user) {
+  if (!rec || !user || !canViewRecord(rec, user)) return false;
+  if (isSuperAdmin(user)) return true;
+  if (isProgrammeHQ(user)) return inProgramScope(rec, user);
+  const editableStates = ["DRAFT", "REJECTED", "UNLOCKED"];
+  if (!editableStates.includes(rec.status)) return false;
+  return user.role === "FACILITY_PIC" || user.role === "FACILITY_APPROVER" || rec.createdBy === user.uid;
+}
+
+export function canDeleteRecord(rec, user) {
+  if (!rec || !user || !canViewRecord(rec, user)) return false;
+  if (isSuperAdmin(user) || isProgrammeHQ(user)) return true;
+  return (rec.status === "DRAFT" || rec.status === "REJECTED") && rec.createdBy === user.uid;
+}
+
 export function canManageUserTarget(actor, target) {
   if (!actor || !target || actor.status !== "ACTIVE") return false;
-  if (actor.role === "HQ") return true;
+  if (isSuperAdmin(actor)) return true;
+  if (isProgrammeHQ(actor)) {
+    if (!inProgramScope(target, actor)) return false;
+    return !(target.role === "HQ" && (target.tenantScope || "ALL") === "ALL");
+  }
+  if (!inProgramScope(target, actor)) return false;
   const targetRank = TIER_RANK[target.role] ?? 0;
   if (actor.role === "JKN") {
     return target.state === actor.state && targetRank <= 4 && target.role !== "HQ" && target.role !== "COMMITTEE";
@@ -272,10 +323,94 @@ export function canManageUserTarget(actor, target) {
   return false;
 }
 
+export function parseMyKad(icStr, refDateStr = null) {
+  const digits = String(icStr || "").replace(/\D/g, "");
+  if (digits.length !== 12) return { valid: false, dob: "", age: null, gender: "" };
+  const yy = parseInt(digits.slice(0, 2), 10);
+  const mm = parseInt(digits.slice(2, 4), 10);
+  const dd = parseInt(digits.slice(4, 6), 10);
+  const lastDigit = parseInt(digits.slice(11, 12), 10);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return { valid: false, dob: "", age: null, gender: "" };
+
+  const refDate = refDateStr ? new Date(refDateStr) : new Date();
+  if (Number.isNaN(refDate.getTime())) return { valid: false, dob: "", age: null, gender: "" };
+  const currentYY = refDate.getFullYear() % 100;
+  const fullYear = yy <= currentYY ? 2000 + yy : 1900 + yy;
+  const dob = new Date(fullYear, mm - 1, dd);
+  if (dob.getMonth() !== mm - 1 || dob.getDate() !== dd) return { valid: false, dob: "", age: null, gender: "" };
+
+  let age = refDate.getFullYear() - dob.getFullYear();
+  const mDiff = refDate.getMonth() - dob.getMonth();
+  if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < dob.getDate())) age--;
+  if (age < 0 || age > 125) return { valid: false, dob: "", age: null, gender: "" };
+
+  return {
+    valid: true,
+    dob: `${fullYear}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`,
+    age,
+    gender: lastDigit % 2 === 1 ? "Male" : "Female"
+  };
+}
+
+export function evaluateFlagRule(config, flatData = {}) {
+  const logic = String(config?.logic || "AND").toUpperCase();
+  const conds = Array.isArray(config?.rules) ? config.rules : [];
+  if (!conds.length) return false;
+
+  let matches = 0;
+  for (const c of conds) {
+    const field = String(c.field || "");
+    const op = String(c.operator || "equals");
+    const target = String(c.value ?? "").trim();
+    const rawVal = flatData[field];
+    const valStr = Array.isArray(rawVal) ? rawVal.join(", ") : String(rawVal ?? "").trim();
+
+    let matched = false;
+    if (op === "equals") {
+      matched = valStr.toLowerCase() === target.toLowerCase();
+    } else if (op === "not_equals") {
+      matched = valStr.toLowerCase() !== target.toLowerCase();
+    } else if (op === "contains") {
+      matched = target !== "" && valStr.toLowerCase().includes(target.toLowerCase());
+    } else if (op === "greater") {
+      matched = valStr !== "" && target !== "" && Number.isFinite(Number(valStr)) && Number.isFinite(Number(target)) && Number(valStr) > Number(target);
+    } else if (op === "less") {
+      matched = valStr !== "" && target !== "" && Number.isFinite(Number(valStr)) && Number.isFinite(Number(target)) && Number(valStr) < Number(target);
+    }
+    if (matched) matches++;
+  }
+
+  return logic === "AND" ? matches === conds.length : matches > 0;
+}
+
+export function evaluateRulesForRecord(record, rules = []) {
+  if (!record || !Array.isArray(rules) || !rules.length) {
+    return { isFlagged: false, flagReasons: [] };
+  }
+  const flat = {
+    module: record.module || "",
+    state: record.state || "",
+    facilityName: record.facilityName || "",
+    program: record.program || "",
+    status: record.status || "",
+    ...(record.data || {})
+  };
+  const reasons = [];
+  for (const rule of rules) {
+    if (rule.active === false) continue;
+    if (rule.module && rule.module !== "ALL" && rule.module !== record.module) continue;
+    if (rule.program && rule.program !== "ALL" && record.program && rule.program !== record.program) continue;
+    if (evaluateFlagRule(rule.conditions || rule, flat)) {
+      reasons.push(rule.name || rule.ruleName || "Priority Alert");
+    }
+  }
+  const unique = [...new Set(reasons)];
+  return { isFlagged: unique.length > 0, flagReasons: unique };
+}
+
 export function evaluateFormula(expression, values = {}) {
   if (!expression || typeof expression !== "string") return null;
-  let resolved = expression;
-  resolved = resolved.replace(/\[([^\]]+)\]/g, (_, key) => {
+  let resolved = expression.replace(/\[([^\]]+)\]/g, (_, key) => {
     const raw = values[key.trim()];
     const num = Number(raw);
     return Number.isFinite(num) ? String(num) : "0";
@@ -372,7 +507,86 @@ export function evaluateFormula(expression, values = {}) {
   return result;
 }
 
-export function validateUploadFile(file, allowedExts = [".xlsx", ".xls", ".csv", ".ir", ".rca", ".psbatch", ".json"], maxMb = 10) {
+export function evaluateKpiFormula(formulaStr, nRaw, dRaw, tRaw = 0) {
+  const cleanN = String(nRaw ?? "").replace(/[Oo]/g, "0").replace(/,/g, "").trim().toUpperCase();
+  const cleanD = String(dRaw ?? "").replace(/[Oo]/g, "0").replace(/,/g, "").trim().toUpperCase();
+  if (cleanN === "NA" || cleanD === "NA") return "NA";
+  if (cleanN === "ND" || cleanD === "ND") return "ND";
+  if (cleanN === "" && cleanD === "") return "-";
+  const n = parseFloat(cleanN) || 0;
+  const d = parseFloat(cleanD) || 0;
+  const t = parseFloat(String(tRaw ?? "0").split("|")[0].trim()) || 0;
+  const expr = String(formulaStr || "(N/D)*100")
+    .replace(/\bN\b/gi, "[N]")
+    .replace(/\bD\b/gi, "[D]")
+    .replace(/\bT\b/gi, "[T]");
+  const res = evaluateFormula(expr, { N: n, D: d, T: t });
+  return res === null ? "0.00" : res.toFixed(2);
+}
+
+export function checkKpiStandard(score, standard, appliedTarget = null) {
+  if (score === null || score === undefined || score === "" || score === "-" || score === "NA" || score === "ND" || !standard) {
+    return true;
+  }
+  const val = parseFloat(score);
+  if (!Number.isFinite(val)) return true;
+  const opMatch = String(standard).match(/(<=|>=|<|>|=)/);
+  let threshold;
+  if (appliedTarget !== null && appliedTarget !== undefined && appliedTarget !== "" && Number.isFinite(parseFloat(appliedTarget))) {
+    threshold = parseFloat(appliedTarget);
+  } else {
+    const numMatch = String(standard).match(/\d+(\.\d+)?/);
+    threshold = numMatch ? parseFloat(numMatch[0]) : NaN;
+  }
+  if (!Number.isFinite(threshold)) return true;
+  const op = opMatch ? opMatch[0] : ">=";
+  if (op === "<=") return val <= threshold;
+  if (op === ">=") return val >= threshold;
+  if (op === "<") return val < threshold;
+  if (op === ">") return val > threshold;
+  if (op === "=") return val === threshold;
+  return true;
+}
+
+export function calcKpiPerfIndex(perf, target, direction = "Higher", xMin = 0, xMax = 100, cap = "Yes") {
+  const pStr = String(perf ?? "").trim().toUpperCase();
+  if (!pStr || pStr === "-" || pStr === "NA") return "NA";
+  if (pStr === "ND") return "ND";
+  const p = parseFloat(pStr);
+  const t = parseFloat(String(target ?? "").split("|")[0].trim());
+  const minVal = parseFloat(xMin);
+  const maxVal = parseFloat(xMax);
+  if (!Number.isFinite(p) || !Number.isFinite(t)) return "NA";
+
+  let index = 0;
+  if (direction === "Lower") {
+    const div = (Number.isFinite(maxVal) ? maxVal : 100) - t;
+    index = div !== 0 ? ((Number.isFinite(maxVal) ? maxVal : 100) - p) / div : 0;
+  } else {
+    const div = t - (Number.isFinite(minVal) ? minVal : 0);
+    index = div !== 0 ? (p - (Number.isFinite(minVal) ? minVal : 0)) / div : 0;
+  }
+  if (cap === "Yes" && index > 1) index = 1;
+  if (index < 0) index = 0;
+  return index.toFixed(4);
+}
+
+export function buildJsonDiff(beforeObj, afterObj) {
+  const b = beforeObj && typeof beforeObj === "object" ? beforeObj : {};
+  const a = afterObj && typeof afterObj === "object" ? afterObj : {};
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])];
+  const diffs = [];
+  for (const k of keys) {
+    const bv = b[k] === undefined ? "—" : (typeof b[k] === "object" ? JSON.stringify(b[k]) : String(b[k]));
+    const av = a[k] === undefined ? "—" : (typeof a[k] === "object" ? JSON.stringify(a[k]) : String(a[k]));
+    if (bv !== av) {
+      diffs.push({ field: k, before: bv, after: av });
+    }
+  }
+  return diffs;
+}
+
+export function validateUploadFile(file, allowedExts = [".xlsx", ".xls", ".csv", ".json"], maxMb = 10) {
   if (!file) return { ok: false, error: "No file selected." };
   const name = (file.name || "").toLowerCase();
   const extOk = allowedExts.some((ext) => name.endsWith(ext.toLowerCase()));
